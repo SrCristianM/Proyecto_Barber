@@ -18,15 +18,24 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import SearchableSelect from "../../shared/components/SearchableSelect";
+import FinancialPeriodFilter from "../../shared/components/FinancialPeriodFilter";
 import RollingNumber from "../../../../shared/components/RollingNumber";
 
 export default function SuppliesBarberAnalytics({
   metrics,
   barbers = [],
-  period,
+  period = "month",
   onPeriodChange,
   selectedBarberId,
   onBarberChange,
+  year = "",
+  onYearChange,
+  month = "",
+  onMonthChange,
+  date = "",
+  onDateChange,
+  availableYears = [],
+  onReset,
   loading = false
 }) {
   const {
@@ -93,9 +102,9 @@ export default function SuppliesBarberAnalytics({
     <div className="space-y-6">
       {/* Barra de Filtros Organizada en Recuadros */}
       <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-4 shadow-xs">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        <div className="space-y-3">
           {/* Recuadro 1: Selector de Barbero */}
-          <div className="lg:col-span-7 space-y-1.5">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Scissors className="w-3.5 h-3.5 text-primary" />
@@ -125,48 +134,21 @@ export default function SuppliesBarberAnalytics({
             />
           </div>
 
-          {/* Recuadro 2: Ventana de Tiempo (Período) */}
-          <div className="lg:col-span-5 space-y-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-amber-500" />
-              Período de Análisis
-            </label>
-            <div className="flex items-center gap-1.5 p-1 bg-secondary/50 border border-border rounded-xl">
-              <button
-                type="button"
-                onClick={() => onPeriodChange("week")}
-                className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
-                  period === "week"
-                    ? "bg-primary text-primary-foreground shadow-xs font-extrabold"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
-                }`}
-              >
-                Esta Semana
-              </button>
-              <button
-                type="button"
-                onClick={() => onPeriodChange("month")}
-                className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
-                  period === "month"
-                    ? "bg-primary text-primary-foreground shadow-xs font-extrabold"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
-                }`}
-              >
-                Este Mes
-              </button>
-              <button
-                type="button"
-                onClick={() => onPeriodChange("all")}
-                className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
-                  period === "all"
-                    ? "bg-primary text-primary-foreground shadow-xs font-extrabold"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
-                }`}
-              >
-                Histórico
-              </button>
-            </div>
-          </div>
+          {/* Recuadro 2: Filtro Temporal Completo */}
+          <FinancialPeriodFilter
+            period={period}
+            onPeriodChange={onPeriodChange}
+            year={year}
+            onYearChange={onYearChange}
+            month={month}
+            onMonthChange={onMonthChange}
+            date={date}
+            onDateChange={onDateChange}
+            onReset={onReset}
+            availableYears={availableYears}
+            title="Filtro de Período y Año de Consumo"
+            className="bg-secondary/25 border-border/70"
+          />
         </div>
 
         {/* Ficha Resumen del Barbero Seleccionado */}
@@ -274,14 +256,14 @@ export default function SuppliesBarberAnalytics({
         animate="show"
         className="p-5 sm:p-6 rounded-2xl bg-card border border-[#DFB755]/30 shadow-sm space-y-4"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-border/60 pb-3">
           <div>
-            <div className="flex items-center gap-2">
-              <Gauge className="w-5 h-5 text-amber-500" />
-              <h3 className="text-base font-black text-foreground">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Gauge className="w-5 h-5 text-amber-500 shrink-0" />
+              <h3 className="text-sm sm:text-base font-black text-foreground">
                 Rendimiento Operativo: Consumo de Insumos vs Servicios Realizados
               </h3>
-              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1 shrink-0">
                 <Zap className="w-3 h-3" /> Métricas de Eficiencia
               </span>
             </div>
@@ -290,7 +272,7 @@ export default function SuppliesBarberAnalytics({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
             <span className="text-[11px] font-bold text-muted-foreground uppercase">Calificación:</span>
             <span
               className={`text-xs font-black px-2.5 py-1 rounded-xl border flex items-center gap-1.5 ${

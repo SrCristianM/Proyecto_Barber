@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Truck, Package, Building2, DollarSign, ArrowRight, PlusCircle } from "lucide-react";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function StockEntryModal({
   isOpen,
@@ -55,7 +56,7 @@ export default function StockEntryModal({
           initial={{ opacity: 0, scale: 0.94, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 10 }}
-          className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-card border border-border/80 shadow-2xl p-6"
+          className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-card border border-border/80 shadow-2xl p-4 sm:p-6"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-border/60">
@@ -82,25 +83,26 @@ export default function StockEntryModal({
               <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5 text-cyan-400" /> Insumo a Cargar:
               </label>
-              <select
-                value={insumoId}
-                onChange={(e) => {
-                  setInsumoId(e.target.value);
-                  const found = warehouseItems.find((i) => Number(i.id_insumo) === Number(e.target.value));
+              <SearchableSelect
+                value={String(insumoId || "")}
+                onChange={(val) => {
+                  setInsumoId(val);
+                  const found = warehouseItems.find((i) => Number(i.id_insumo) === Number(val));
                   if (found) {
                     if (found.id_proveedor) setProveedorId(found.id_proveedor);
                     if (found.costo_unitario) setCostoUnitario(found.costo_unitario);
                   }
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                required
-              >
-                {warehouseItems.map((item) => (
-                  <option key={item.id_insumo} value={item.id_insumo}>
-                    {item.nombre} (Stock actual: {item.stock_actual} {item.unidad_medida})
-                  </option>
-                ))}
-              </select>
+                options={warehouseItems.map((item) => ({
+                  value: String(item.id_insumo),
+                  label: item.nombre,
+                  subtitle: `Stock actual: ${item.stock_actual} ${item.unidad_medida || "unidades"}`
+                }))}
+                placeholder="Seleccionar insumo de almacén..."
+                size="md"
+                searchable={warehouseItems.length > 5}
+                className="w-full"
+              />
             </div>
 
             {/* Seleccionar Proveedor */}
@@ -108,26 +110,25 @@ export default function StockEntryModal({
               <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-amber-400" /> Proveedor:
               </label>
-              <select
-                value={proveedorId}
-                onChange={(e) => setProveedorId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                required
-              >
-                {suppliers.length > 0 ? (
-                  suppliers.map((prov) => (
-                    <option key={prov.id_proveedor} value={prov.id_proveedor}>
-                      {prov.nombre} {prov.contacto ? `(${prov.contacto})` : ""}
-                    </option>
-                  ))
-                ) : (
-                  <option value="1">Distribuidora Barber Pro</option>
-                )}
-              </select>
+              <SearchableSelect
+                value={String(proveedorId || "")}
+                onChange={(val) => setProveedorId(val)}
+                options={suppliers.length > 0 ? suppliers.map((prov) => ({
+                  value: String(prov.id_proveedor),
+                  label: prov.nombre,
+                  subtitle: prov.contacto ? `Contacto: ${prov.contacto}` : "Proveedor Oficial"
+                })) : [
+                  { value: "1", label: "Distribuidora Barber Pro", subtitle: "Proveedor Oficial" }
+                ]}
+                placeholder="Seleccionar proveedor..."
+                size="md"
+                searchable={suppliers.length > 5}
+                className="w-full"
+              />
             </div>
 
             {/* Cantidad y Costo Unitario */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-foreground mb-1.5">
                   Cantidad a Ingresar:
@@ -137,7 +138,7 @@ export default function StockEntryModal({
                   min="1"
                   value={cantidad}
                   onChange={(e) => setCantidad(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-full px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
                   required
                 />
               </div>
@@ -152,7 +153,7 @@ export default function StockEntryModal({
                   step="500"
                   value={costoUnitario}
                   onChange={(e) => setCostoUnitario(Math.max(0, parseFloat(e.target.value) || 0))}
-                  className="w-full px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
                 />
               </div>
             </div>
@@ -179,7 +180,7 @@ export default function StockEntryModal({
                 placeholder="Ej. Factura #4029 - Compra quincenal"
                 value={observaciones}
                 onChange={(e) => setObservaciones(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
               />
             </div>
 

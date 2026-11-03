@@ -3,8 +3,13 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
+import { useViewTheme, VIEW_THEME_KEYS } from "../../../shared/hooks/useViewTheme";
 
-const DashboardLayout = ({ isDark, setIsDark }) => {
+const DashboardLayout = ({ isDark: propIsDark, setIsDark: propSetIsDark }) => {
+  const [internalIsDark, setInternalIsDark] = useViewTheme(VIEW_THEME_KEYS.ADMIN);
+  const isDark = propIsDark !== undefined && propSetIsDark ? propIsDark : internalIsDark;
+  const setIsDark = propSetIsDark || setInternalIsDark;
+
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth < 1024 : false
   );
@@ -79,7 +84,7 @@ const DashboardLayout = ({ isDark, setIsDark }) => {
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="w-full min-w-0"
           >
-            <Outlet />
+            <Outlet context={{ isDark, setIsDark }} />
           </motion.div>
         </main>
       </div>

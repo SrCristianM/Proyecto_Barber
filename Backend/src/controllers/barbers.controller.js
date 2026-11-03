@@ -10,7 +10,11 @@ export class BarbersController {
         specialty: req.query.specialty
       };
       const barbers = await BarbersService.getAllBarbers(filters);
-      return ApiResponse.success(res, barbers, "Barberos obtenidos exitosamente");
+      // Si la consulta proviene de un visitante no autenticado, proteger PII del personal
+      const safeBarbers = req.user
+        ? barbers
+        : (barbers || []).map(({ documento, correo, telefono, ...publicFields }) => publicFields);
+      return ApiResponse.success(res, safeBarbers, "Barberos obtenidos exitosamente");
     } catch (error) {
       next(error);
     }
@@ -19,6 +23,10 @@ export class BarbersController {
   static async getById(req, res, next) {
     try {
       const barber = await BarbersService.getBarberById(req.params.id);
+      if (!req.user && barber) {
+        const { documento, correo, telefono, ...publicFields } = barber;
+        return ApiResponse.success(res, publicFields, "Barbero obtenido exitosamente");
+      }
       return ApiResponse.success(res, barber, "Barbero obtenido exitosamente");
     } catch (error) {
       next(error);

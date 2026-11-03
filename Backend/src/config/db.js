@@ -20,7 +20,8 @@ export async function getDatabaseConnection() {
       connectionLimit: env.DB.CONNECTION_LIMIT,
       queueLimit: env.DB.QUEUE_LIMIT,
       enableKeepAlive: true,
-      keepAliveInitialDelay: 10000
+      keepAliveInitialDelay: 10000,
+      dateStrings: true
     });
 
     // Test ping
@@ -83,9 +84,20 @@ export async function executeTransaction(callback) {
   }
 }
 
+export async function closeDatabaseConnection() {
+  if (pool) {
+    try {
+      await pool.end();
+    } catch (_) {}
+    pool = null;
+    isConnected = false;
+  }
+}
+
 export default {
   getDatabaseConnection,
   isDatabaseConnected,
   executeQuery,
-  executeTransaction
+  executeTransaction,
+  closeDatabaseConnection
 };

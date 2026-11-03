@@ -20,7 +20,8 @@ import {
   ChevronRight,
   Music2,
   Sparkles,
-  Boxes
+  Boxes,
+  Trash2
 } from "lucide-react";
 import SpotifyIcon from "../../../shared/ui/SpotifyIcon";
 import ClientRouteProgressBar from "../../client/components/ClientRouteProgressBar";
@@ -39,6 +40,8 @@ import {
   getNotifications,
   markAsRead as serviceMarkAsRead,
   markAllAsRead as serviceMarkAllAsRead,
+  deleteNotification as serviceDeleteNotification,
+  clearReadNotifications as serviceClearReadNotifications,
   subscribeNotifications
 } from "../../../shared/services/notificationService";
 import { timeAgo, formatExactDateTime } from "../../admin/shared/hooks/useNotifications";
@@ -46,8 +49,13 @@ import ErrorBoundary from "../../../shared/components/ErrorBoundary";
 import LeatherStropBarberIntro from "../../../shared/components/animations/LeatherStropBarberIntro";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { useDataSync, SYNC_ENTITIES } from "../../../shared/services/dataSyncService";
+import { useViewTheme, VIEW_THEME_KEYS } from "../../../shared/hooks/useViewTheme";
 
-export default function BarberLayout({ isDark, setIsDark, onLogout }) {
+export default function BarberLayout({ isDark: propIsDark, setIsDark: propSetIsDark, onLogout }) {
+  const [internalIsDark, setInternalIsDark] = useViewTheme(VIEW_THEME_KEYS.BARBER);
+  const isDark = propIsDark !== undefined && propSetIsDark ? propIsDark : internalIsDark;
+  const setIsDark = propSetIsDark || setInternalIsDark;
+
   return <BarberLayoutContent isDark={isDark} setIsDark={setIsDark} onLogout={onLogout} />;
 }
 
@@ -356,18 +364,34 @@ function BarberLayoutContent({ isDark, setIsDark, onLogout }) {
                                     </span>
                                   )}
                                 </div>
-                                {unreadCount > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      serviceMarkAllAsRead(realNotifications);
-                                      setRealNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-                                    }}
-                                    className="text-[11px] text-[#DFB755] hover:underline font-bold cursor-pointer"
-                                  >
-                                    Marcar leídas
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-2">
+                                  {unreadCount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        serviceMarkAllAsRead(realNotifications);
+                                        setRealNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                                      }}
+                                      className="text-[11px] text-[#DFB755] hover:underline font-bold cursor-pointer"
+                                      title="Marcar todas como leídas"
+                                    >
+                                      Marcar leídas
+                                    </button>
+                                  )}
+                                  {realNotifications.some((n) => n.read) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        serviceClearReadNotifications(realNotifications);
+                                        setRealNotifications((prev) => prev.filter((n) => !n.read));
+                                      }}
+                                      className="text-[10px] text-muted-foreground hover:text-foreground hover:underline font-medium cursor-pointer"
+                                      title="Limpiar notificaciones leídas"
+                                    >
+                                      Limpiar
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
                               <div className="overflow-y-auto space-y-2.5 pr-1 max-h-[60vh] custom-scrollbar">
@@ -436,9 +460,23 @@ function BarberLayoutContent({ isDark, setIsDark, onLogout }) {
                                           {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-[#DFB755] shrink-0" />}
                                           {notif.title}
                                         </p>
-                                        <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                                          {timeAgo(notif.timestamp)}
-                                        </span>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                                            {formatExactDateTime(notif.timestamp)} • {timeAgo(notif.timestamp)}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              serviceDeleteNotification(notif.id);
+                                              setRealNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+                                            }}
+                                            className="p-0.5 hover:bg-foreground/10 rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                                            title="Descartar notificación"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        </div>
                                       </div>
                                       <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
                                         {notif.description}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Plus, Edit, Power, Package, Check, Trash2, Tag } from "lucide-react";
 import Modal from "../../shared/components/Modal";
 import ConfirmModal from "../../shared/components/ConfirmModal";
@@ -9,6 +9,7 @@ import NumericInput from "../../shared/components/NumericInput";
 import SearchableSelect from "../../shared/components/SearchableSelect";
 import TiltCard from "../../shared/components/TiltCard";
 import ViewModeToggle from "../../shared/components/ViewModeToggle";
+import TablePagination from "../../shared/components/TablePagination";
 import { useServicePackages } from "../hooks/useServicePackages";
 import { validateServicePackageForm } from "../validations/serviceValidation";
 
@@ -286,6 +287,22 @@ export default function ServicePackagesView() {
 
   const [formErrors, setFormErrors] = useState({});
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredPackages.length, statusFilter, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredPackages.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedPackages = useMemo(() => {
+    if (!filteredPackages) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredPackages.slice(start, start + itemsPerPage);
+  }, [filteredPackages, validPage, itemsPerPage]);
+
   const onHandleDelete = () => {
     if (selectedPackage) {
       handleDelete(selectedPackage.id_paquete);
@@ -375,7 +392,7 @@ export default function ServicePackagesView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredPackages.map((pkg) => {
+              {paginatedPackages.map((pkg) => {
                 const serviceNames = getServiceNames(pkg.servicios_ids);
                 const isActive = pkg.estado === 1;
 
@@ -456,7 +473,7 @@ export default function ServicePackagesView() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredPackages.map((pkg) => {
+          {paginatedPackages.map((pkg) => {
             const serviceNames = getServiceNames(pkg.servicios_ids);
             const isActive = pkg.estado === 1;
 
@@ -531,6 +548,18 @@ export default function ServicePackagesView() {
             );
           })}
         </div>
+      )}
+
+      {filteredPackages.length > 0 && (
+        <TablePagination
+          currentPage={validPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={filteredPackages.length}
+          currentItemsCount={paginatedPackages.length}
+          itemsPerPage={itemsPerPage}
+          entityName="paquetes de servicios"
+        />
       )}
 
       {/* Modal Crear */}

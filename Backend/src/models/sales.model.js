@@ -1,8 +1,10 @@
 import { executeQuery, executeTransaction, isDatabaseConnected } from "../config/db.js";
 import { mockStore } from "../config/mockStore.js";
+import { buildPeriodSqlFilter, matchesPeriodFilter } from "../utils/dateUtils.js";
+import { ApiError } from "../errors/apiError.js";
 
 export class SalesRepository {
-  static async findAll({ client = "all", status = "all", startDate = "", endDate = "" } = {}) {
+  static async findAll({ client = "all", status = "all", startDate = "", endDate = "", period = "all", year = "", month = "", date = "" } = {}) {
     if (isDatabaseConnected()) {
       let sql = `
         SELECT v.id_venta, v.id_cita, v.id_cliente, v.id_usuario, v.fecha, v.total, v.estado,
@@ -26,15 +28,7 @@ export class SalesRepository {
         params.push(status);
       }
 
-      if (startDate) {
-        sql += ` AND v.fecha >= ?`;
-        params.push(startDate);
-      }
-
-      if (endDate) {
-        sql += ` AND v.fecha <= ?`;
-        params.push(endDate);
-      }
+      sql += buildPeriodSqlFilter("v.fecha", { period, year, month, date, startDate, endDate }, params);
 
       sql += ` ORDER BY v.fecha DESC`;
       const sales = await executeQuery(sql, params);
@@ -92,9 +86,8 @@ export class SalesRepository {
       .filter((v) => {
         const matchesClient = client === "all" || String(v.id_cliente) === String(client);
         const matchesStatus = status === "all" || v.estado === status;
-        const matchesStartDate = !startDate || v.fecha >= startDate;
-        const matchesEndDate = !endDate || v.fecha <= endDate;
-        return matchesClient && matchesStatus && matchesStartDate && matchesEndDate;
+        const matchesPeriod = matchesPeriodFilter(v.fecha, { period, year, month, date, startDate, endDate });
+        return matchesClient && matchesStatus && matchesPeriod;
       })
       .sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
@@ -183,8 +176,29 @@ export class SalesRepository {
         );
         const ventaId = vResult.insertId;
 
-        // 2. Insertar detalles y debitar inventario
+        // 2. Insertar detalles y debitar inventario con control de concurrencia ACID
         for (const item of detailsWithSubtotals) {
+          // Si es producto, validar stock con bloqueo pesimista y debitar atómicamente
+          if (item.tipo_item === "Producto") {
+            const [pRows] = await conn.execute(
+              `SELECT id_producto, nombre, stock FROM producto WHERE id_producto = ? FOR UPDATE`,
+              [Number(item.id_producto)]
+            );
+            const currentStock = pRows && pRows.length > 0 ? Number(pRows[0].stock) : 0;
+            const requestedQty = Number(item.cantidad);
+            if (!pRows || pRows.length === 0 || currentStock < requestedQty) {
+              const prodName = pRows?.[0]?.nombre || "Producto";
+              throw ApiError.conflict(
+                `Stock insuficiente para el producto '${prodName}'. Stock disponible: ${currentStock}, solicitado: ${requestedQty}.`
+              );
+            }
+
+            await conn.execute(
+              `UPDATE producto SET stock = stock - ? WHERE id_producto = ?`,
+              [requestedQty, Number(item.id_producto)]
+            );
+          }
+
           await conn.execute(
             `INSERT INTO venta_detalle (id_venta, tipo_item, id_producto, id_servicio, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
@@ -197,14 +211,6 @@ export class SalesRepository {
               Number(item.subtotal)
             ]
           );
-
-          // Si es producto, debitar stock
-          if (item.tipo_item === "Producto") {
-            await conn.execute(
-              `UPDATE producto SET stock = stock - ? WHERE id_producto = ?`,
-              [Number(item.cantidad), Number(item.id_producto)]
-            );
-          }
         }
 
         // 3. Si viene de una cita, marcar la cita como 'Completada'

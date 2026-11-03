@@ -16,6 +16,7 @@ import StatusFilterPills from "../../shared/components/StatusFilterPills";
 import FilterSelect from "../../shared/components/FilterSelect";
 import DateRangeFilter from "../../shared/components/DateRangeFilter";
 import ViewModeToggle from "../../shared/components/ViewModeToggle";
+import FinancialPeriodFilter from "../../shared/components/FinancialPeriodFilter";
 import StraightRazorFoamReveal from "../../../../shared/components/animations/StraightRazorFoamReveal";
 
 export default function SalesPage() {
@@ -34,13 +35,26 @@ export default function SalesPage() {
     setEndDate,
     hasActiveFilters,
     resetFilters,
+    periodFilter,
+    setPeriodFilter,
+    yearFilter,
+    setYearFilter,
+    monthFilter,
+    setMonthFilter,
+    dateFilter,
+    setDateFilter,
+    availableYears,
     sortField,
     sortDir,
     handleSort,
     filteredSales,
+    totalPeriod,
     totalToday,
     totalMonth,
+    totalYear,
+    activeCount,
     averageTicket,
+    anuladasCount,
     viewMode,
     setViewMode,
     formData,
@@ -96,13 +110,15 @@ export default function SalesPage() {
     }
   };
 
-  const onHandleCreate = () => {
-    const saleResult = handleCreate();
+  const onHandleCreate = (cleanData) => {
+    const saleResult = handleCreate(cleanData);
+    setShowCreateModal(false);
+    resetForm();
     setRevealSaleData({
       id_venta: saleResult?.id_venta || (sales.length + 1),
-      total: formData?.total || 35000,
-      metodo_pago: formData?.metodo_pago || "Efectivo",
-      cliente_nombre: getClientName(formData?.id_cliente) || "Cliente General",
+      total: cleanData?.total || formData?.total || 35000,
+      metodo_pago: cleanData?.metodo_pago || formData?.metodo_pago || "Efectivo",
+      cliente_nombre: getClientName(cleanData?.id_cliente || formData?.id_cliente) || "Cliente General",
       barbero_nombre: "Caja Principal",
       fecha: new Date().toLocaleDateString("es-CO")
     });
@@ -149,18 +165,37 @@ export default function SalesPage() {
         )}
       </div>
 
-      {/* Stats Cards */}
+      {/* Filtro Temporal y Selector de Año */}
+      <FinancialPeriodFilter
+        period={periodFilter}
+        onPeriodChange={setPeriodFilter}
+        year={yearFilter}
+        onYearChange={setYearFilter}
+        month={monthFilter}
+        onMonthChange={setMonthFilter}
+        date={dateFilter}
+        onDateChange={setDateFilter}
+        onReset={resetFilters}
+        availableYears={availableYears}
+        title="Filtro de Ventas e Ingresos"
+      />
+
+      {/* Stats Cards Con Datos 100% Reales */}
       <SalesStats
+        totalPeriod={totalPeriod}
         totalToday={totalToday}
         totalMonth={totalMonth}
-        salesCount={sales.length}
+        totalYear={totalYear}
+        activeCount={activeCount}
         averageTicket={averageTicket}
+        anuladasCount={anuladasCount}
+        periodFilter={periodFilter}
       />
 
       {/* Filtros y tabla / tarjetas */}
       <div className="bg-card border border-border rounded-xl p-3.5 sm:p-5 shadow-xs">
         {/* Toolbar Estandarizada */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
+        <div className="relative z-20 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 mb-6">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             {/* SearchBar */}
             <SearchBar
@@ -188,7 +223,7 @@ export default function SalesPage() {
               options={clientOptions}
               placeholder="Todos los clientes"
               icon={<User className="h-3.5 w-3.5" />}
-              className="min-w-[170px]"
+              className="w-full sm:w-auto min-w-[170px]"
             />
 
             {/* DateRangeFilter */}
@@ -214,12 +249,12 @@ export default function SalesPage() {
           </div>
 
           {/* Botón Exportar y Selector de Vista Universal */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
             <ViewModeToggle viewMode={viewMode || "table"} onChange={setViewMode} />
 
             <button
               onClick={handleExport}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-background border border-border rounded-lg hover:bg-accent transition-colors text-foreground text-xs font-medium cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-background border border-border rounded-lg hover:bg-accent transition-colors text-foreground text-xs font-medium cursor-pointer h-10"
             >
               <Download className="h-3.5 w-3.5" />
               Exportar

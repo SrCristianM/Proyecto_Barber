@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Plus, Search, Check, X, Edit, Trash2, Calendar, User, Clock, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "../../shared/components/Modal";
@@ -6,6 +6,7 @@ import ConfirmModal from "../../shared/components/ConfirmModal";
 import FormFieldError from "../../shared/components/FormFieldError";
 import SearchableSelect from "../../shared/components/SearchableSelect";
 import ViewModeToggle from "../../shared/components/ViewModeToggle";
+import TablePagination from "../../shared/components/TablePagination";
 import ScheduleNoveltyCard from "./ScheduleNoveltyCard";
 import { useScheduleNovelties, NOVELTY_TYPES } from "../hooks/useScheduleNovelties";
 import { validateNoveltyForm } from "../validations/scheduleValidation";
@@ -60,6 +61,22 @@ export default function ScheduleNoveltiesView() {
 
   const [formErrors, setFormErrors] = useState({});
   const [viewMode, setViewMode] = useState("table");
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredNovelties.length, statusFilter, typeFilter, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredNovelties.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedNovelties = useMemo(() => {
+    if (!filteredNovelties) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredNovelties.slice(start, start + itemsPerPage);
+  }, [filteredNovelties, validPage, itemsPerPage]);
 
   const onHandleCreate = () => {
     const result = validateNoveltyForm(formData);
@@ -116,11 +133,11 @@ export default function ScheduleNoveltiesView() {
       </div>
 
       {/* Toolbar */}
-      <div className="bg-card/60 border border-border/40 shadow-sm backdrop-blur-md rounded-2xl p-5">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
-          <div className="flex flex-wrap items-center gap-3 flex-1 w-full sm:w-auto">
+      <div className="bg-card/60 border border-border/40 shadow-sm backdrop-blur-md rounded-2xl p-3.5 sm:p-5">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-5">
+          <div className="flex flex-wrap items-center gap-3 flex-1 w-full lg:w-auto">
             {/* Buscador */}
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+            <div className="relative flex-1 min-w-[200px] w-full sm:max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <input
                 type="text"
@@ -132,7 +149,7 @@ export default function ScheduleNoveltiesView() {
             </div>
 
             {/* Filtro por estado */}
-            <div className="w-44">
+            <div className="w-full sm:w-44">
               <SearchableSelect
                 value={statusFilter}
                 onChange={setStatusFilter}
@@ -146,7 +163,7 @@ export default function ScheduleNoveltiesView() {
             </div>
 
             {/* Filtro por tipo */}
-            <div className="w-44">
+            <div className="w-full sm:w-44">
               <SearchableSelect
                 value={typeFilter}
                 onChange={setTypeFilter}
@@ -160,12 +177,12 @@ export default function ScheduleNoveltiesView() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full lg:w-auto">
             <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
             <button
               type="button"
               onClick={openCreateModal}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity text-sm font-medium shrink-0 cursor-pointer shadow-xs"
+              className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity text-sm font-medium shrink-0 cursor-pointer shadow-xs"
             >
               <Plus className="h-4 w-4" />
               {stats?.total === 0 ? "Crear primera novedad" : "Registrar Novedad"}
@@ -192,13 +209,19 @@ export default function ScheduleNoveltiesView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredNovelties.map((nov) => {
+                {paginatedNovelties.map((nov) => {
                   const barberName = getBarberName(nov.id_barbero) || "Barbero";
                   const initialLetter = barberName ? barberName.charAt(0).toUpperCase() : "B";
                   const regDate = nov.fecha_registro ? String(nov.fecha_registro).substring(0, 10) : nov.fecha;
 
                   return (
-                    <tr key={nov.id_novedad} className="hover:bg-accent/40 transition-colors">
+                    <tr
+                      key={nov.id_novedad}
+                      id={`row-nov-${nov.id_novedad}`}
+                      data-highlight-id={`nov-${nov.id_novedad}`}
+                      data-novelty-id={nov.id_novedad}
+                      className="hover:bg-accent/40 transition-colors"
+                    >
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0 border border-primary/20">
@@ -277,7 +300,7 @@ export default function ScheduleNoveltiesView() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredNovelties.map((nov) => (
+            {paginatedNovelties.map((nov) => (
               <ScheduleNoveltyCard
                 key={nov.id_novedad}
                 novelty={nov}
@@ -290,6 +313,18 @@ export default function ScheduleNoveltiesView() {
               />
             ))}
           </div>
+        )}
+
+        {filteredNovelties.length > 0 && (
+          <TablePagination
+            currentPage={validPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            totalItems={filteredNovelties.length}
+            currentItemsCount={paginatedNovelties.length}
+            itemsPerPage={itemsPerPage}
+            entityName="novedades de horario"
+          />
         )}
       </div>
 

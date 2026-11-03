@@ -29,7 +29,15 @@ export const CATEGORIAS_PRODUCTO = [
   { id_categoria_producto: 4, nombre: "Herramientas", estado: 1 }
 ];
 
-export const ESTADOS_CITA = ["Programada", "Completada", "Cancelada", "Reprogramada"];
+export const ESTADOS_CITA = [
+  "Programada",
+  "Confirmada",
+  "En Proceso",
+  "Completada",
+  "Cancelada",
+  "Cancelada por Cliente",
+  "Reprogramada"
+];
 
 export const ESTADOS_VENTA = ["Activa", "Anulada"];
 

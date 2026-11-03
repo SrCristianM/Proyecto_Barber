@@ -15,6 +15,7 @@ import {
   Sparkles
 } from "lucide-react";
 import { toast } from "sonner";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function WhatsAppOrderModal({
   isOpen,
@@ -200,18 +201,22 @@ export default function WhatsAppOrderModal({
                 <label className="block text-[11px] font-bold text-muted-foreground mb-1">
                   Proveedor de Insumos
                 </label>
-                <select
-                  value={selectedSupplierId}
-                  onChange={(e) => handleSupplierChange(e.target.value)}
-                  className="w-full px-3 py-2 bg-background border border-border rounded-xl text-foreground text-xs focus:outline-hidden focus:border-emerald-500 transition-colors"
-                >
-                  <option value="">-- Proveedor General / Directo --</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id_proveedor} value={s.id_proveedor}>
-                      {s.nombre} {s.contacto ? `(${s.contacto})` : ""}
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(selectedSupplierId || "")}
+                  onChange={(val) => handleSupplierChange(val)}
+                  options={[
+                    { value: "", label: "-- Proveedor General / Directo --" },
+                    ...suppliers.map((s) => ({
+                      value: String(s.id_proveedor),
+                      label: s.nombre,
+                      subtitle: s.contacto ? `Contacto: ${s.contacto}` : "Proveedor Oficial"
+                    }))
+                  ]}
+                  placeholder="Seleccionar distribuidor..."
+                  size="sm"
+                  searchable={suppliers.length > 5}
+                  className="w-full"
+                />
               </div>
 
               <div>
@@ -231,7 +236,7 @@ export default function WhatsAppOrderModal({
 
           {/* Fila 2: Insumos a Pedir */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-primary" />
                 Insumos para la Orden ({orderList.length} seleccionados)
@@ -252,25 +257,25 @@ export default function WhatsAppOrderModal({
                   <div
                     key={id}
                     onClick={() => handleToggleItem(id)}
-                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                    className={`p-3 rounded-xl border transition-all cursor-pointer flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 ${
                       isChecked
                         ? "bg-emerald-500/10 border-emerald-500/40 shadow-xs"
                         : "bg-card border-border/60 hover:bg-muted/20 opacity-70"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => handleToggleItem(id)}
-                        className="w-4 h-4 rounded text-emerald-500 bg-background border-border focus:ring-emerald-500 cursor-pointer"
+                        className="w-4 h-4 rounded text-emerald-500 bg-background border-border focus:ring-emerald-500 cursor-pointer shrink-0"
                         onClick={(e) => e.stopPropagation()}
                       />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-extrabold text-foreground truncate text-xs">{item.nombre}</p>
                           {isLow && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-0.5">
+                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-0.5 shrink-0">
                               <AlertTriangle className="w-2.5 h-2.5" /> Bajo Stock ({item.stock_actual})
                             </span>
                           )}
@@ -283,7 +288,7 @@ export default function WhatsAppOrderModal({
 
                     {/* Selector de cantidad a pedir */}
                     <div
-                      className="flex items-center gap-1.5 shrink-0"
+                      className="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <label className="text-[10px] text-muted-foreground font-semibold">Pedir:</label>

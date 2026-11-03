@@ -18,6 +18,7 @@ export default function ConfirmModal({
   title = "¿Confirmar acción?",
   description = "Esta acción no se puede deshacer.",
   confirmLabel = "Confirmar",
+  cancelLabel = "Cancelar",
   onConfirm,
   onClose,
   variant = "delete"
@@ -97,7 +98,7 @@ export default function ConfirmModal({
               onClick={onClose}
               className="flex-1 py-2.5 px-4 bg-background border border-border rounded-lg hover:bg-accent transition-colors text-foreground text-sm font-medium cursor-pointer"
             >
-              Cancelar
+              {cancelLabel}
             </motion.button>
             <motion.button
               whileHover={{ scale: 1.02 }}

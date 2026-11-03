@@ -27,6 +27,7 @@ const emptyForm = {
   telefono: "",
   direccion: "",
   nivel_fidelidad: "Nuevo",
+  autoriza_whatsapp: 0,
   id_usuario: null
 };
 
@@ -313,6 +314,7 @@ export function useClients() {
       telefono: client.telefono || "",
       direccion: client.direccion || "",
       nivel_fidelidad: client.nivel_fidelidad || "Nuevo",
+      autoriza_whatsapp: client.autoriza_whatsapp !== undefined ? Number(client.autoriza_whatsapp) : 0,
       id_usuario: client.id_usuario
     });
     setShowEditModal(true);

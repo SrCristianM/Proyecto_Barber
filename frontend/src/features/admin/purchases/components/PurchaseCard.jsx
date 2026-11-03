@@ -16,7 +16,10 @@ export default function PurchaseCard({
 
   return (
     <TiltCard maxTilt={5} scale={1.015}>
-      <div className={`bg-card border rounded-2xl p-5 hover:border-primary/40 hover:shadow-xl transition-all h-full flex flex-col justify-between ${
+      <div
+        id={`card-pur-${purchase.id_compra}`}
+        data-highlight-id={`pur-${purchase.id_compra}`}
+        className={`bg-card border rounded-2xl p-5 hover:border-primary/40 hover:shadow-xl transition-all h-full flex flex-col justify-between ${
         isAnulada ? "border-destructive/30 opacity-80" : "border-border"
       }`}>
         <div>

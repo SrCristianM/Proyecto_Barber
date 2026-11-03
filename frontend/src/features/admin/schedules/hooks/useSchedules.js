@@ -60,8 +60,14 @@ export function useSchedules() {
     try {
       const data = await getSchedules();
       if (Array.isArray(data)) {
-        setSchedules(data);
-        try { localStorage.setItem("barber_schedules_db", JSON.stringify(data)); } catch (_) {}
+        const formatted = data.map((s) => ({
+          ...s,
+          dias_semana: Array.isArray(s.dias_semana) && s.dias_semana.length > 0
+            ? s.dias_semana
+            : (s.dia_semana ? [s.dia_semana] : [])
+        }));
+        setSchedules(formatted);
+        try { localStorage.setItem("barber_schedules_db", JSON.stringify(formatted)); } catch (_) {}
       }
     } catch (err) {
       console.warn("[Schedules] Usando horarios locales por fallback:", err.message);
@@ -113,7 +119,10 @@ export function useSchedules() {
   const filteredSchedules = schedules
     .filter((schedule) => {
       const barberName = getBarberName(schedule.id_barbero);
-      const dias = (schedule.dias_semana || []).join(", ");
+      const diasList = Array.isArray(schedule.dias_semana) && schedule.dias_semana.length > 0
+        ? schedule.dias_semana
+        : (schedule.dia_semana ? [schedule.dia_semana] : []);
+      const dias = diasList.join(", ");
       const search = searchTerm.toLowerCase().trim();
 
       const matchesSearch =
@@ -130,7 +139,7 @@ export function useSchedules() {
         barberFilter === "all" || String(schedule.id_barbero) === String(barberFilter);
 
       const matchesDay =
-        dayFilter === "all" || (schedule.dias_semana || []).includes(dayFilter);
+        dayFilter === "all" || diasList.some((d) => d?.toLowerCase() === dayFilter?.toLowerCase());
 
       return matchesSearch && matchesStatus && matchesBarber && matchesDay;
     })
@@ -157,72 +166,83 @@ export function useSchedules() {
 
   const resetForm = () => setFormData(emptyForm);
 
-  const handleCreate = async () => {
-    const dias = formData.dias_semana || [];
+  const handleCreate = async (customData = null) => {
+    const data = customData || formData;
+    const dias = (Array.isArray(data.dias_semana) && data.dias_semana.length > 0)
+      ? data.dias_semana
+      : (data.horarios_dias || []).map((h) => h.dia_semana);
+
     if (dias.length === 0) {
       toast.error("Debes seleccionar al menos un día de la semana.");
       return;
     }
 
+    const firstHour = (Array.isArray(data.horarios_dias) && data.horarios_dias[0]) || {
+      hora_inicio: data.hora_inicio || "08:00",
+      hora_fin: data.hora_fin || "18:00"
+    };
+
+    const rawHoraInicio = data.hora_inicio || firstHour.hora_inicio || "08:00";
+    const rawHoraFin = data.hora_fin || firstHour.hora_fin || "18:00";
+
     const payload = {
-      id_barbero: Number(formData.id_barbero),
+      id_barbero: Number(data.id_barbero),
       dias_semana: dias,
-      hora_inicio: formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
-      hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
-      fecha_inicio: formData.fecha_inicio || null,
-      fecha_fin: formData.fecha_fin || null,
-      estado: 1
+      horarios_dias: Array.isArray(data.horarios_dias) && data.horarios_dias.length > 0 ? data.horarios_dias : undefined,
+      hora_inicio: rawHoraInicio.length === 5 ? `${rawHoraInicio}:00` : rawHoraInicio,
+      hora_fin: rawHoraFin.length === 5 ? `${rawHoraFin}:00` : rawHoraFin,
+      fecha_inicio: data.fecha_inicio || null,
+      fecha_fin: data.fecha_fin || null,
+      estado: data.estado !== undefined ? Number(data.estado) : 1
     };
 
     try {
       const res = await createSchedule(payload);
-      const newSchedule = {
-        ...payload,
-        id_horario: res?.id_horario || (Array.isArray(res) ? res[0]?.id_horario : null) || Math.max(...schedules.map((s) => s.id_horario || 0), 0) + 1
-      };
-      setSchedules((prev) => {
-        const next = [newSchedule, ...prev];
-        try { localStorage.setItem("barber_schedules_db", JSON.stringify(next)); } catch (_) {}
-        return next;
-      });
       fetchSchedulesList();
       setShowCreateModal(false);
       resetForm();
-      notifyDataChange(SYNC_ENTITIES.SCHEDULES, newSchedule);
+      notifyDataChange(SYNC_ENTITIES.SCHEDULES);
       toast.success("Horario asignado exitosamente.");
     } catch (err) {
       toast.error(err.message || "Error al crear el horario.");
     }
   };
 
-  const handleEdit = async () => {
+  const handleEdit = async (customData = null) => {
     if (!selectedSchedule) return;
+    const data = customData || formData;
+    const dias = (Array.isArray(data.dias_semana) && data.dias_semana.length > 0)
+      ? data.dias_semana
+      : (data.horarios_dias || []).map((h) => h.dia_semana);
+
+    const firstHour = (Array.isArray(data.horarios_dias) && data.horarios_dias[0]) || {
+      hora_inicio: data.hora_inicio || selectedSchedule.hora_inicio || "08:00",
+      hora_fin: data.hora_fin || selectedSchedule.hora_fin || "18:00"
+    };
+
+    const rawHoraInicio = data.hora_inicio || firstHour.hora_inicio || "08:00";
+    const rawHoraFin = data.hora_fin || firstHour.hora_fin || "18:00";
+
     const payload = {
-      id_barbero: Number(formData.id_barbero),
-      dias_semana: formData.dias_semana || [],
-      hora_inicio: formData.hora_inicio.length === 5 ? `${formData.hora_inicio}:00` : formData.hora_inicio,
-      hora_fin: formData.hora_fin.length === 5 ? `${formData.hora_fin}:00` : formData.hora_fin,
-      fecha_inicio: formData.fecha_inicio || null,
-      fecha_fin: formData.fecha_fin || null
+      id_barbero: Number(data.id_barbero || selectedSchedule.id_barbero),
+      dia_semana: dias[0] || selectedSchedule.dia_semana,
+      dias_semana: dias,
+      horarios_dias: Array.isArray(data.horarios_dias) && data.horarios_dias.length > 0 ? data.horarios_dias : undefined,
+      hora_inicio: rawHoraInicio.length === 5 ? `${rawHoraInicio}:00` : rawHoraInicio,
+      hora_fin: rawHoraFin.length === 5 ? `${rawHoraFin}:00` : rawHoraFin,
+      fecha_inicio: data.fecha_inicio || null,
+      fecha_fin: data.fecha_fin || null,
+      estado: data.estado !== undefined ? Number(data.estado) : selectedSchedule.estado
     };
 
     try {
       await updateSchedule(selectedSchedule.id_horario, payload);
-      setSchedules((prev) => {
-        const next = prev.map((schedule) =>
-          schedule.id_horario === selectedSchedule.id_horario
-            ? { ...schedule, ...payload }
-            : schedule
-        );
-        try { localStorage.setItem("barber_schedules_db", JSON.stringify(next)); } catch (_) {}
-        return next;
-      });
       fetchSchedulesList();
       setShowEditModal(false);
       setSelectedSchedule(null);
       resetForm();
-      notifyDataChange(SYNC_ENTITIES.SCHEDULES, { ...selectedSchedule, ...payload });
-      toast.success("Horario modificado correctamente.");
+      notifyDataChange(SYNC_ENTITIES.SCHEDULES);
+      toast.success("Horario actualizado exitosamente.");
     } catch (err) {
       toast.error(err.message || "Error al actualizar el horario.");
     }
@@ -290,13 +310,23 @@ export function useSchedules() {
 
   const openEditModal = (schedule) => {
     setSelectedSchedule(schedule);
+    const dias = (Array.isArray(schedule.dias_semana) && schedule.dias_semana.length > 0)
+      ? schedule.dias_semana
+      : (schedule.dia_semana ? [schedule.dia_semana] : []);
+
     setFormData({
       id_barbero: schedule.id_barbero,
-      dias_semana: schedule.dias_semana || [],
+      dias_semana: dias,
+      horarios_dias: dias.map((d) => ({
+        dia_semana: d,
+        hora_inicio: schedule.hora_inicio ? String(schedule.hora_inicio).substring(0, 5) : "08:00",
+        hora_fin: schedule.hora_fin ? String(schedule.hora_fin).substring(0, 5) : "18:00"
+      })),
       hora_inicio: schedule.hora_inicio ? String(schedule.hora_inicio).substring(0, 5) : "08:00",
       hora_fin: schedule.hora_fin ? String(schedule.hora_fin).substring(0, 5) : "18:00",
       fecha_inicio: schedule.fecha_inicio || null,
-      fecha_fin: schedule.fecha_fin || null
+      fecha_fin: schedule.fecha_fin || null,
+      estado: schedule.estado !== undefined ? schedule.estado : 1
     });
     setShowEditModal(true);
   };

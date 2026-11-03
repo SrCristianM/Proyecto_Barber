@@ -10,6 +10,7 @@ import UserCard from "../components/UserCard";
 import UserFormModal from "../components/UserFormModal";
 import UserDetailModal from "../components/UserDetailModal";
 import ConfirmModal from "../../shared/components/ConfirmModal";
+import UserConflictModal from "../components/UserConflictModal";
 import SearchBar from "../../shared/components/SearchBar";
 import StatusFilterPills from "../../shared/components/StatusFilterPills";
 import FilterSelect from "../../shared/components/FilterSelect";
@@ -20,6 +21,7 @@ export default function UsersPage() {
   const [viewMode, setViewMode] = useState("table");
   const {
     users,
+    roles,
     searchTerm,
     setSearchTerm,
     statusFilter,
@@ -44,6 +46,8 @@ export default function UsersPage() {
     setShowDeleteModal,
     showDeactivateModal,
     setShowDeactivateModal,
+    deleteConflict,
+    setDeleteConflict,
     selectedUser,
     setSelectedUser,
     resetForm,
@@ -56,7 +60,10 @@ export default function UsersPage() {
     openEditModal,
     openDetailModal,
     openDeleteModal,
-    openDeactivateModal
+    openDeactivateModal,
+    handleResendInvitation,
+    handleCascadeDelete,
+    handleArchiveDelete
   } = useUsers();
 
   const { hasPermission } = usePermissions();
@@ -84,7 +91,9 @@ export default function UsersPage() {
     setSelectedUser(null);
   };
 
-  const roleOptions = availableRoles.map((r) => ({
+  const activeRolesList = (roles && roles.length > 0) ? roles : availableRoles;
+
+  const roleOptions = activeRolesList.map((r) => ({
     value: r.id_rol,
     label: r.nombre_rol
   }));
@@ -115,7 +124,7 @@ export default function UsersPage() {
       {/* Contenedor Principal */}
       <div className="bg-card border border-border rounded-xl p-3.5 sm:p-5 shadow-xs">
         {/* Barra de Filtros Estandarizada */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
+        <div className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             {/* Barra de Búsqueda */}
             <SearchBar
@@ -132,7 +141,8 @@ export default function UsersPage() {
               options={[
                 { key: "all", label: "Todos" },
                 { key: "1", label: "Activos" },
-                { key: "0", label: "Inactivos" }
+                { key: "0", label: "Inactivos" },
+                { key: "archived", label: "Archivados" }
               ]}
             />
 
@@ -189,6 +199,7 @@ export default function UsersPage() {
             onToggleStatus={openDeactivateModal}
             onEdit={openEditModal}
             onDelete={openDeleteModal}
+            onResendInvitation={handleResendInvitation}
             canEdit={canEditUser}
             canToggle={canToggleUser}
             canDelete={canDeleteUser}
@@ -203,6 +214,7 @@ export default function UsersPage() {
                 onToggleStatus={openDeactivateModal}
                 onEdit={openEditModal}
                 onDelete={openDeleteModal}
+                onResendInvitation={handleResendInvitation}
                 canEdit={canEditUser}
                 canToggle={canToggleUser}
                 canDelete={canDeleteUser}
@@ -218,7 +230,7 @@ export default function UsersPage() {
           mode="create"
           formData={formData}
           setFormData={setFormData}
-          roles={availableRoles}
+          roles={activeRolesList}
           onSubmit={onHandleCreate}
           onClose={() => {
             setShowCreateModal(false);
@@ -233,7 +245,7 @@ export default function UsersPage() {
           mode="edit"
           formData={formData}
           setFormData={setFormData}
-          roles={availableRoles}
+          roles={activeRolesList}
           onSubmit={onHandleEdit}
           onClose={() => {
             setShowEditModal(false);
@@ -283,6 +295,30 @@ export default function UsersPage() {
           onConfirm={onToggleStatus}
           onClose={() => {
             setShowDeactivateModal(false);
+            setSelectedUser(null);
+          }}
+        />
+      )}
+
+      {/* Modal Educativo y Resolutivo cuando el Usuario tiene Historial Asociado */}
+      {deleteConflict && deleteConflict.user && (
+        <UserConflictModal
+          conflict={deleteConflict}
+          onDeactivate={() => {
+            if (deleteConflict.user.estado === 1) {
+              toggleStatus(deleteConflict.user.id_usuario);
+            }
+            setDeleteConflict(null);
+            setSelectedUser(null);
+          }}
+          onArchiveDelete={async (user) => {
+            await handleArchiveDelete(user);
+          }}
+          onCascadeDelete={async (user) => {
+            await handleCascadeDelete(user);
+          }}
+          onClose={() => {
+            setDeleteConflict(null);
             setSelectedUser(null);
           }}
         />

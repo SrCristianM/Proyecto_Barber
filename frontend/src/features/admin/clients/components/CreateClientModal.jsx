@@ -11,7 +11,8 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
     correo: "",
     telefono: "",
     direccion: "",
-    nivel_fidelidad: "Nuevo"
+    nivel_fidelidad: "Nuevo",
+    autoriza_whatsapp: 0
   });
 
   const handleChange = (e) => {
@@ -42,7 +43,7 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
               value={formData.nombre}
               onChange={handleChange}
               placeholder="Ej: Pedro"
-              className="w-full px-4 py-2 bg-input-background border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground placeholder-muted-foreground"
+              className="w-full px-3.5 py-2.5 bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder-muted-foreground text-xs sm:text-sm transition-all shadow-xs"
               required
             />
           </div>
@@ -54,7 +55,7 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
               value={formData.apellido}
               onChange={handleChange}
               placeholder="Ej: López"
-              className="w-full px-4 py-2 bg-input-background border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground placeholder-muted-foreground"
+              className="w-full px-3.5 py-2.5 bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder-muted-foreground text-xs sm:text-sm transition-all shadow-xs"
               required
             />
           </div>
@@ -86,7 +87,7 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
                 setFormData((prev) => ({ ...prev, documento: val }));
               }}
               placeholder="Ej: 1020304050"
-              className="w-full px-4 py-2 bg-input-background border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground placeholder-muted-foreground"
+              className="w-full px-3.5 py-2.5 bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder-muted-foreground text-xs sm:text-sm transition-all shadow-xs"
             />
           </div>
           <div>
@@ -109,7 +110,7 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
                 setFormData((prev) => ({ ...prev, telefono: onlyNums }));
               }}
               placeholder="Ej: 3001234567"
-              className="w-full px-4 py-2 bg-input-background border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground placeholder-muted-foreground"
+              className="w-full px-3.5 py-2.5 bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder-muted-foreground text-xs sm:text-sm transition-all shadow-xs"
             />
           </div>
         </div>
@@ -122,7 +123,7 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
             value={formData.direccion}
             onChange={handleChange}
             placeholder="Ej: Calle 10 # 5-20"
-            className="w-full px-4 py-2 bg-input-background border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-foreground placeholder-muted-foreground"
+            className="w-full px-3.5 py-2.5 bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground placeholder-muted-foreground text-xs sm:text-sm transition-all shadow-xs"
           />
         </div>
 
@@ -136,17 +137,36 @@ export default function CreateClientModal({ isOpen, onClose, onSubmit }) {
           />
         </div>
 
+        <div className="p-3.5 rounded-2xl bg-secondary/30 border border-border/80 flex items-start gap-3">
+          <input
+            type="checkbox"
+            id="modal_autoriza_whatsapp"
+            name="autoriza_whatsapp"
+            checked={Boolean(Number(formData.autoriza_whatsapp) === 1)}
+            onChange={(e) => setFormData((prev) => ({ ...prev, autoriza_whatsapp: e.target.checked ? 1 : 0 }))}
+            className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
+          />
+          <label htmlFor="modal_autoriza_whatsapp" className="text-xs text-foreground cursor-pointer select-none space-y-0.5">
+            <span className="font-bold block">
+              Autoriza recordatorios y gestión autónoma por WhatsApp
+            </span>
+            <span className="text-muted-foreground block text-[11px]">
+              Permite recibir recordatorios automáticos con opciones interactivas (Confirmar, Cancelar o Reagendar).
+            </span>
+          </label>
+        </div>
+
         <div className="flex gap-3 pt-4">
           <button
             type="submit"
-            className="flex-1 py-2 bg-primary text-primary-foreground font-semibold rounded-lg hover:opacity-90 transition-opacity"
+            className="flex-1 py-2.5 bg-primary text-primary-foreground font-bold rounded-xl hover:opacity-90 transition-opacity shadow-xs cursor-pointer text-xs sm:text-sm"
           >
             Crear Cliente
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-2 bg-background border border-border text-foreground font-semibold rounded-lg hover:bg-accent transition-colors"
+            className="flex-1 py-2.5 bg-secondary/80 border border-border text-foreground font-semibold rounded-xl hover:bg-secondary transition-colors cursor-pointer text-xs sm:text-sm"
           >
             Cancelar
           </button>

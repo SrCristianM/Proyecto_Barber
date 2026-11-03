@@ -1,3 +1,14 @@
+
+import { executeQuery } from "../src/config/db.js";
+
+async function executeCleanUp() {
+  try {
+    await executeQuery(
+      "DELETE cd FROM cita_detalle cd INNER JOIN cita c ON cd.id_cita = c.id_cita WHERE c.fecha = '2026-09-14' AND c.hora LIKE '09:00%'"
+    );
+    await executeQuery("DELETE FROM cita WHERE fecha = '2026-09-14' AND hora LIKE '09:00%'");
+  } catch (_) {}
+}
 import request from "supertest";
 import app from "../src/app.js";
 import { mockStore } from "../src/config/mockStore.js";
@@ -6,6 +17,7 @@ describe("Módulo de Citas y Reglas de Negocio (Appointments API)", () => {
   let adminToken = "";
 
   beforeAll(async () => {
+    await executeCleanUp();
     mockStore.citas = mockStore.citas.filter((c) => !(c.fecha === "2026-09-14" && c.hora.startsWith("09:00")));
     mockStore.saveToFile();
 
@@ -93,7 +105,8 @@ describe("Módulo de Citas y Reglas de Negocio (Appointments API)", () => {
     expect(res.body.success).toBe(false);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
+    await executeCleanUp();
     mockStore.citas = mockStore.citas.filter((c) => !(c.fecha === "2026-09-14" && c.hora.startsWith("09:00")));
     mockStore.saveToFile();
   });

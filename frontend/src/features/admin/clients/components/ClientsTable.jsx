@@ -1,5 +1,7 @@
+import { useState, useEffect, useMemo } from "react";
 import { User, Eye, Power, Edit, Trash2, Crown, UserCheck, Award } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 
 const LOYALTY_CONFIG = {
   Oro: {
@@ -33,7 +35,7 @@ const LOYALTY_CONFIG = {
 };
 
 export default function ClientsTable({
-  clients,
+  clients = [],
   totalCount,
   sortField,
   sortDir,
@@ -46,6 +48,21 @@ export default function ClientsTable({
   canToggle = true,
   canDelete = true
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [clients.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((clients?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedClients = useMemo(() => {
+    if (!clients) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return clients.slice(start, start + itemsPerPage);
+  }, [clients, validPage, itemsPerPage]);
   return (
     <>
       <div className="overflow-x-auto -mx-1 sm:mx-0">
@@ -71,7 +88,7 @@ export default function ClientsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {clients.map((client) => {
+            {paginatedClients.map((client) => {
               const loyalty = LOYALTY_CONFIG[client.nivel_fidelidad] || LOYALTY_CONFIG.Nuevo;
               const LoyaltyIcon = loyalty.icon;
               const isActive = client.estado === 1;
@@ -94,6 +111,17 @@ export default function ClientsTable({
                           {client.documento && <span>Doc: {client.documento}</span>}
                           {client.documento && client.telefono && <span>•</span>}
                           <span>{client.telefono || ""}</span>
+                          {client.telefono && <span>•</span>}
+                          <span
+                            title={Number(client.autoriza_whatsapp) === 1 ? "Cliente autorizó recordatorios por WhatsApp" : "Cliente no autorizó WhatsApp"}
+                            className={`px-1 rounded font-semibold text-[10px] ${
+                              Number(client.autoriza_whatsapp) === 1
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                : "bg-muted text-muted-foreground border border-border"
+                            }`}
+                          >
+                            {Number(client.autoriza_whatsapp) === 1 ? "WA: Sí" : "WA: No"}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -173,6 +201,16 @@ export default function ClientsTable({
           </tbody>
         </table>
       </div>
+
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={clients.length}
+        currentItemsCount={paginatedClients.length}
+        itemsPerPage={itemsPerPage}
+        entityName="clientes"
+      />
     </>
   );
 }

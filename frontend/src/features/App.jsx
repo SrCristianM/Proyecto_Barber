@@ -1,5 +1,5 @@
 import { BrowserRouter } from "react-router";
-import { useState, useEffect, useCallback, useLayoutEffect } from "react";
+import { useState, useEffect } from "react";
 import { Toaster } from "sonner";
 import AppRoutes from "./AppRoutes.jsx";
 import { SalonAudioProvider } from "./client/context/SalonAudioContext.jsx";
@@ -127,25 +127,6 @@ try {
 }
 
 export default function App() {
-  const [isDark, setIsDark] = useState(() => {
-    try {
-      const raw = localStorage.getItem("barber_settings");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (typeof parsed?.system?.modo_oscuro === "boolean") {
-          return parsed.system.modo_oscuro;
-        }
-      }
-      const stored = localStorage.getItem("barber_theme_mode");
-      if (stored !== null) {
-        return stored === "dark";
-      }
-    } catch {
-      // Ignorar error de parsing
-    }
-    return false;
-  });
-
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     try {
       return !!localStorage.getItem("barber_current_user");
@@ -154,72 +135,15 @@ export default function App() {
     }
   });
 
-  // Sincronizar clases DOM inmediatamente antes del primer pintado (evita saltos/flashes)
-  useLayoutEffect(() => {
-    if (typeof document !== "undefined") {
-      const root = document.documentElement;
-      if (isDark) {
-        root.classList.add("dark");
-        document.body.classList.add("dark");
-        root.style.colorScheme = "dark";
-      } else {
-        root.classList.remove("dark");
-        document.body.classList.remove("dark");
-        root.style.colorScheme = "light";
-      }
-    }
-  }, [isDark]);
-
-  // Manejo de cambio de tema instantáneo y limpio (cero bloqueos ni pausas en el navegador)
-  const handleSetIsDark = useCallback((valueOrUpdater) => {
-    setIsDark((prev) => {
-      const nextDark = typeof valueOrUpdater === "function" ? valueOrUpdater(prev) : valueOrUpdater;
-      if (nextDark === prev) return prev;
-
-      // Sincronizar clases en el DOM de forma inmediata (1 único frame, cero parpadeo)
-      if (typeof document !== "undefined") {
-        const root = document.documentElement;
-        if (nextDark) {
-          root.classList.add("dark");
-          document.body.classList.add("dark");
-          root.style.colorScheme = "dark";
-        } else {
-          root.classList.remove("dark");
-          document.body.classList.remove("dark");
-          root.style.colorScheme = "light";
-        }
-      }
-
-      // Guardar en Storage en microtarea en segundo plano para no demorar la respuesta de la UI
-      setTimeout(() => {
-        try {
-          localStorage.setItem("barber_theme_mode", nextDark ? "dark" : "light");
-          const raw = localStorage.getItem("barber_settings");
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed?.system) {
-              parsed.system.modo_oscuro = nextDark;
-              localStorage.setItem("barber_settings", JSON.stringify(parsed));
-            }
-          }
-        } catch {}
-      }, 0);
-
-      return nextDark;
-    });
-  }, []);
-
   useEffect(() => {
     syncCatalogsFromApi().catch(() => {});
   }, []);
 
   return (
-    <div className={isDark ? "dark" : ""}>
+    <div className="min-h-screen bg-background text-foreground">
       <BrowserRouter>
         <SalonAudioProvider>
           <AppRoutes
-            isDark={isDark}
-            setIsDark={handleSetIsDark}
             isAuthenticated={isAuthenticated}
             onLogin={() => setIsAuthenticated(true)}
             onLogout={() => setIsAuthenticated(false)}

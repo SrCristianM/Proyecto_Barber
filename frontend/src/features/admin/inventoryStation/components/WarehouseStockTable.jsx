@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import {
   Package,
@@ -14,6 +14,8 @@ import {
   History
 } from "lucide-react";
 import { exportToStyledExcel } from "../../../../shared/utils/excelExporter";
+import TablePagination from "../../shared/components/TablePagination";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function WarehouseStockTable({
   warehouseItems = [],
@@ -37,6 +39,21 @@ export default function WarehouseStockTable({
     const matchesCategory = categoryFilter === "all" || item.categoria === categoryFilter;
     return matchesSearch && matchesCategory;
   });
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredItems.length, categoryFilter, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredItems.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedItems = useMemo(() => {
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredItems.slice(start, start + itemsPerPage);
+  }, [filteredItems, validPage, itemsPerPage]);
 
   const handleExportExcel = () => {
     if (!filteredItems || filteredItems.length === 0) {
@@ -80,58 +97,60 @@ export default function WarehouseStockTable({
   return (
     <div className="space-y-4">
       {/* Barra de Filtros y Botones Superiores */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card/60 p-4 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
-        <div className="flex flex-1 items-center gap-2 flex-wrap sm:flex-nowrap">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+      <div className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card/60 p-3.5 sm:p-4 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
+        <div className="flex flex-1 items-center gap-2.5 flex-wrap sm:flex-nowrap">
+          <div className="relative flex-1 w-full sm:w-auto sm:max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <input
               type="text"
               placeholder="Buscar insumo o proveedor..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/70 hover:border-primary/50 focus:border-primary text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all shadow-xs"
             />
           </div>
 
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-          >
-            <option value="all">Todas las categorías</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+          <div className="w-full sm:w-auto min-w-[210px]">
+            <SearchableSelect
+              value={categoryFilter}
+              onChange={(val) => setCategoryFilter(val || "all")}
+              options={[
+                { value: "all", label: "Todas las categorías" },
+                ...categories.map((cat) => ({ value: cat, label: cat }))
+              ]}
+              placeholder="Filtrar por categoría..."
+              size="sm"
+              searchable={categories.length > 5}
+              className="w-full"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 shrink-0 sm:flex-wrap">
           <button
             type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card hover:bg-muted text-foreground border border-border/40 text-xs font-semibold transition-colors cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-card hover:bg-muted text-foreground border border-border/40 text-xs font-semibold transition-colors cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755]" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755] shrink-0" />
             <span>Exportar Excel</span>
           </button>
 
           <button
             type="button"
             onClick={() => onOpenStockEntry(null)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-bold transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-bold transition-all cursor-pointer"
           >
-            <Truck className="w-4 h-4" />
+            <Truck className="w-4 h-4 shrink-0" />
             <span>Cargar Mercancía</span>
           </button>
 
           <button
             type="button"
             onClick={onNewItem}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#E8C466] to-[#DDAE41] hover:from-[#F0CF78] hover:to-[#E8C466] text-black text-xs font-black shadow-md shadow-[#DDAE41]/20 transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#E8C466] to-[#DDAE41] hover:from-[#F0CF78] hover:to-[#E8C466] text-black text-xs font-black shadow-md shadow-[#DDAE41]/20 transition-all cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Nuevo Insumo</span>
           </button>
         </div>
@@ -152,8 +171,8 @@ export default function WarehouseStockTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border/40 text-xs">
-            {filteredItems.length > 0 ? (
-              filteredItems.map((item) => {
+            {paginatedItems.length > 0 ? (
+              paginatedItems.map((item) => {
                 const isLow = Number(item.stock_actual) <= Number(item.stock_minimo);
                 return (
                   <tr
@@ -276,6 +295,18 @@ export default function WarehouseStockTable({
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="p-3 sm:p-4 bg-card/60 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
+        <TablePagination
+          currentPage={validPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={filteredItems.length}
+          currentItemsCount={paginatedItems.length}
+          itemsPerPage={itemsPerPage}
+          entityName="insumos en bodega"
+        />
       </div>
     </div>
   );

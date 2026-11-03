@@ -12,7 +12,10 @@ export default function RoleCard({
   canToggle = true,
   canDelete = true
 }) {
-  const isProtected = role.id_rol === 1;
+  const isProtected =
+    role.id_rol === 1 ||
+    (role.nombre_rol || "").toLowerCase().trim() === "administrador" ||
+    (role.nombre_rol || "").toLowerCase().trim() === "admin";
   const count = (role.permisos || []).length;
   const totalPossible = SYSTEM_MODULES.reduce((acc, m) => acc + m.acciones.length, 0) || 57;
   const pct = Math.min(100, Math.round((count / totalPossible) * 100));

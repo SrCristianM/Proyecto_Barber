@@ -1,9 +1,11 @@
+import { useState, useEffect, useMemo } from "react";
 import { Package, Eye, Power, Edit, Trash2 } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 import { CATEGORIAS_PRODUCTO } from "../../../../shared/types/database";
 
 export default function ProductsTable({
-  products,
+  products = [],
   totalCount,
   sortField,
   sortDir,
@@ -13,6 +15,22 @@ export default function ProductsTable({
   onEdit,
   onDelete
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [products.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((products?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedProducts = useMemo(() => {
+    if (!products) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return products.slice(start, start + itemsPerPage);
+  }, [products, validPage, itemsPerPage]);
+
   const getCategoryName = (id_cat) => {
     const c = CATEGORIAS_PRODUCTO.find((cat) => cat.id_categoria_producto === Number(id_cat));
     return c ? c.nombre : "Sin Categoría";
@@ -43,7 +61,7 @@ export default function ProductsTable({
             </tr>
           </thead>
           <tbody>
-            {products.map((product) => (
+            {paginatedProducts.map((product) => (
               <tr
                 key={product.id_producto}
                 id={`row-prd-${product.id_producto}`}
@@ -151,16 +169,15 @@ export default function ProductsTable({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-border">
-        <p className="text-xs sm:text-sm text-muted-foreground">
-          Mostrando {products.length} de {totalCount} productos
-        </p>
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <button className="px-2.5 py-1 text-xs sm:text-sm border border-border rounded-md hover:bg-accent text-foreground cursor-pointer">Anterior</button>
-          <button className="px-2.5 py-1 text-xs sm:text-sm bg-primary text-primary-foreground rounded-md font-semibold cursor-pointer">1</button>
-          <button className="px-2.5 py-1 text-xs sm:text-sm border border-border rounded-md hover:bg-accent text-foreground cursor-pointer">Siguiente</button>
-        </div>
-      </div>
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={products.length}
+        currentItemsCount={paginatedProducts.length}
+        itemsPerPage={itemsPerPage}
+        entityName="productos"
+      />
     </>
   );
 }

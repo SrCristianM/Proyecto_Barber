@@ -94,7 +94,7 @@ const mockAppointments = [];
 const BASE_TIME_SLOTS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
   "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30",
-  "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00"
+  "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00"
 ];
 
 const emptyForm = {
@@ -165,7 +165,7 @@ export function useAppointments() {
       precio: 0
     };
 
-  /** Devuelve cita para un barbero y slot en la fecha seleccionada */
+  /** Devuelve cita para un barbero y slot en la fecha seleccionada (excluyendo cancelaciones para liberar el turno) */
   const getAppointmentForSlot = (id_barbero, timeStr) => {
     const timePrefix = timeStr.substring(0, 5);
     return appointments.find(
@@ -173,7 +173,7 @@ export function useAppointments() {
         Number(apt.id_barbero) === Number(id_barbero) &&
         apt.hora.substring(0, 5) === timePrefix &&
         apt.fecha === selectedDate &&
-        apt.estado !== "Cancelada"
+        !["Cancelada", "Cancelada por Cliente"].includes(apt.estado)
     );
   };
 
@@ -355,7 +355,7 @@ export function useAppointments() {
         Number(a.id_barbero) === Number(formData.id_barbero) &&
         a.fecha === formData.fecha &&
         a.hora.substring(0, 5) === requestedTime &&
-        a.estado !== "Cancelada"
+        !["Cancelada", "Cancelada por Cliente"].includes(a.estado)
     );
 
     if (conflict) {
@@ -450,7 +450,7 @@ export function useAppointments() {
         Number(a.id_barbero) === Number(formData.id_barbero) &&
         a.fecha === formData.fecha &&
         a.hora.substring(0, 5) === requestedTime &&
-        a.estado !== "Cancelada" &&
+        !["Cancelada", "Cancelada por Cliente"].includes(a.estado) &&
         Number(a.id_cita) !== Number(selectedAppointment.id_cita)
     );
 
@@ -502,7 +502,34 @@ export function useAppointments() {
         const clientObj = clientsList.find((c) => Number(c.id_cliente) === Number(payload.id_cliente));
         const horaDisplay = payload.hora ? payload.hora.substring(0, 5) : "";
 
-        if (payload.estado === "Cancelada") {
+        if (payload.estado === "Cancelada por Cliente") {
+          createNotification({
+            type: "appointment",
+            title: "Cita cancelada por el cliente",
+            description: `El cliente ${clientName} canceló su cita del ${payload.fecha} a las ${horaDisplay}.`,
+            targetRole: [1, 2],
+            route: "/dashboard/appointments"
+          });
+          createNotification({
+            type: "appointment",
+            title: "Cita cancelada por el cliente",
+            description: `El cliente ${clientName} canceló su turno para el ${payload.fecha} a las ${horaDisplay}. Horario liberado.`,
+            targetRole: 3,
+            targetUserId: barberObj?.id_usuario || null,
+            targetBarberId: Number(payload.id_barbero),
+            route: "/barbero/agenda"
+          });
+          if (clientObj?.id_usuario) {
+            createNotification({
+              type: "appointment",
+              title: "Cita cancelada por ti",
+              description: `Cancelaste tu turno para el ${payload.fecha} a las ${horaDisplay}.`,
+              targetRole: 4,
+              targetUserId: clientObj.id_usuario,
+              route: "/portal/mis-citas"
+            });
+          }
+        } else if (payload.estado === "Cancelada") {
           createNotification({
             type: "appointment",
             title: "Cita cancelada",
@@ -694,6 +721,7 @@ export function useAppointments() {
     formData,
     setFormData,
     resetForm,
+    fetchAppointments,
     handleCreate,
     handleEdit,
     handleDelete,

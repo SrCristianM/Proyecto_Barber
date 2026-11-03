@@ -12,7 +12,8 @@ import { getLocalDateString, parseLocalDate } from "../../../../shared/utils/dat
 
 const QUICK_TIME_SLOTS = [
   "08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30",
-  "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00"
+  "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30",
+  "16:00", "16:30", "17:00", "17:30", "18:00", "18:30", "19:00", "19:30", "20:00"
 ];
 
 function normalizeText(s) {
@@ -91,7 +92,7 @@ export default function AppointmentFormModal({
       if (
         Number(a.id_barbero) === Number(formData.id_barbero) &&
         a.fecha === formData.fecha &&
-        a.estado !== "Cancelada" &&
+        !["Cancelada", "Cancelada por Cliente"].includes(a.estado) &&
         (!selectedAppointmentId || Number(a.id_cita) !== Number(selectedAppointmentId))
       ) {
         const timeStr = a.hora ? a.hora.substring(0, 5) : "";
@@ -114,6 +115,18 @@ export default function AppointmentFormModal({
     });
     return set;
   }, [formData.id_barbero, formData.fecha, appointments, selectedAppointmentId]);
+
+  // Lista de slots a mostrar, garantizando orden y la inclusión del horario seleccionado
+  const displayTimeSlots = useMemo(() => {
+    const slotsSet = new Set(QUICK_TIME_SLOTS);
+    if (formData.hora) {
+      const h = String(formData.hora).substring(0, 5);
+      if (h && /^\d{2}:\d{2}$/.test(h)) {
+        slotsSet.add(h);
+      }
+    }
+    return Array.from(slotsSet).sort();
+  }, [formData.hora]);
 
   const serviceOptions = (services || []).map((s) => ({
     value: `svc-${s.id_servicio}`,
@@ -363,8 +376,8 @@ export default function AppointmentFormModal({
               </div>
 
               {/* Grid de turnos rápidos */}
-              <div className="grid grid-cols-3 gap-1.5 max-h-44 overflow-y-auto pr-1 mb-3">
-                {QUICK_TIME_SLOTS.map((slot) => {
+              <div className="grid grid-cols-3 gap-1.5 max-h-52 overflow-y-auto pr-1 mb-3">
+                {displayTimeSlots.map((slot) => {
                   const isOccupied = occupiedSlots.has(slot);
                   const isSelected = formData.hora?.startsWith(slot);
                   return (
@@ -438,7 +451,7 @@ export default function AppointmentFormModal({
           <div>
             <label className="block text-sm font-medium text-foreground mb-1.5">Estado de la Cita</label>
             <div className="flex flex-wrap gap-2">
-              {ESTADOS_CITA.filter((estado) => estado !== "Cancelada" || canCancelAppointment || formData.estado === "Cancelada").map((estado) => (
+              {ESTADOS_CITA.filter((estado) => !["Cancelada", "Cancelada por Cliente"].includes(estado) || canCancelAppointment || formData.estado === estado).map((estado) => (
                 <label
                   key={estado}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border cursor-pointer transition-all text-xs font-medium ${

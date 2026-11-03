@@ -1,23 +1,29 @@
-import { motion } from "motion/react";
+import { ArrowUpRight, Loader2 } from "lucide-react";
 
 export default function AuthButton({ children, loading = false, disabled = false }) {
-  return (
-    <motion.button
-      type="submit"
-      disabled={disabled || loading}
-      whileHover={{ scale: disabled || loading ? 1 : 1.02 }}
-      whileTap={{ scale: disabled || loading ? 1 : 0.98 }}
-      style={{
-        backgroundColor: "#C9A24A",
-        color: "#0D0D0D",
-        letterSpacing: "0.1em",
-      }}
-      className="relative group overflow-hidden w-full py-3.5 px-6 rounded-xl font-black text-xs sm:text-sm tracking-wider shadow-[0_0_25px_rgba(201,162,74,0.35)] hover:shadow-[0_0_35px_rgba(201,162,74,0.6)] transition-all duration-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-    >
-      {/* Shimmer light sweep */}
-      <span className="absolute inset-0 w-1/2 h-full bg-white/25 transform -skew-x-12 -translate-x-full group-hover:translate-x-[300%] transition-transform duration-700 ease-out pointer-events-none" />
+  const isDisabled = disabled || loading;
 
-      <span className="relative z-10 font-black">{children}</span>
-    </motion.button>
+  return (
+    <button
+      type="submit"
+      disabled={isDisabled}
+      className="auth-cta-sheen relative group overflow-hidden w-full py-3.5 px-6 rounded-xl bg-[#C9A24A] hover:bg-[#DFBC6A] active:scale-[0.99] text-[#09090B] font-bold text-xs uppercase tracking-[0.16em] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_14px_34px_rgba(201,162,74,0.24)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_18px_40px_rgba(201,162,74,0.36)] transition-[background-color,transform,box-shadow,opacity] duration-150 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DFBC6A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0E0E11]"
+    >
+      {/* Specular diagonal light sweep on hover */}
+      <span
+        aria-hidden="true"
+        className="auth-cta-sheen-bar pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent"
+      />
+
+      {loading ? (
+        <Loader2 className="relative z-10 w-4 h-4 animate-spin text-[#09090B]" />
+      ) : null}
+
+      <span className="relative z-10">{children}</span>
+
+      {!loading && (
+        <ArrowUpRight className="relative z-10 w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+      )}
+    </button>
   );
 }

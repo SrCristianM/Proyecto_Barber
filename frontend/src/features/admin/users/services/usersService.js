@@ -32,8 +32,21 @@ export async function toggleUserStatus(id, estado) {
   });
 }
 
-export async function deleteUser(id) {
-  return await apiRequest(`${API_URL}/${id}`, {
+export async function deleteUser(id, options = false) {
+  let qs = "";
+  if (typeof options === "boolean") {
+    if (options) qs = "?cascade=true";
+  } else if (options && typeof options === "object") {
+    if (options.cascade) qs = "?cascade=true";
+    else if (options.preserveHistory || options.archive) qs = "?preserve_history=true";
+  }
+  return await apiRequest(`${API_URL}/${id}${qs}`, {
     method: "DELETE"
+  });
+}
+
+export async function resendInvitation(id) {
+  return await apiRequest(`${API_URL}/${id}/resend-invitation`, {
+    method: "POST"
   });
 }

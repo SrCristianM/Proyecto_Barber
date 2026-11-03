@@ -38,3 +38,38 @@ export async function deleteAppointment(id) {
     method: "DELETE"
   });
 }
+
+// ==========================================
+// SERVICIOS DE RECORDATORIOS Y GESTIÓN AUTÓNOMA WHATSAPP
+// ==========================================
+
+export async function sendWhatsAppReminder(id) {
+  return await apiRequest(`${API_URL}/${id}/whatsapp-reminder`, {
+    method: "POST"
+  });
+}
+
+export async function triggerAutonomousScan(hoursWindow = 24) {
+  return await apiRequest(`${API_URL}/whatsapp/autonomous-scan`, {
+    method: "POST",
+    body: JSON.stringify({ hoursWindow })
+  });
+}
+
+export async function simulateWhatsAppAction(actionData) {
+  return await apiRequest(`${API_URL}/whatsapp/webhook`, {
+    method: "POST",
+    body: JSON.stringify(actionData)
+  });
+}
+
+export async function getRescheduleInfo(token) {
+  return await apiRequest(`${API_URL}/reagendar/${token}`);
+}
+
+export async function applyReschedule(token, data) {
+  return await apiRequest(`${API_URL}/reagendar/${token}`, {
+    method: "POST",
+    body: JSON.stringify(data)
+  });
+}

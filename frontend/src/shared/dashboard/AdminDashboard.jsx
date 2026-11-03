@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { Link } from "react-router";
 import {
   Calendar,
@@ -42,6 +42,7 @@ import {
 import { motion } from "motion/react";
 import SpotlightCard from "../../features/admin/shared/components/SpotlightCard";
 import SearchableSelect from "../../features/admin/shared/components/SearchableSelect";
+import FinancialPeriodFilter from "../../features/admin/shared/components/FinancialPeriodFilter";
 import { usePermissions } from "../../features/auth/hooks/usePermissions";
 import { useDataSync, SYNC_ENTITIES } from "../services/dataSyncService";
 import { apiRequest } from "../api/apiClient";
@@ -51,22 +52,36 @@ const COLORS = ["#C9A24A", "#10b981", "#f59e0b", "#8b5cf6"];
 function AnimatedCounter({ value }) {
   const isCurrency = typeof value === "string" && value.startsWith("$");
   const rawNumber = parseInt(String(value).replace(/[^0-9]/g, ""), 10) || 0;
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(rawNumber);
+  const prevValueRef = useRef(rawNumber);
 
   useEffect(() => {
-    let start = 0;
-    const duration = 800;
-    const steps = 25;
-    const stepTime = Math.abs(Math.floor(duration / steps));
-    const increment = rawNumber / steps;
+    const from = prevValueRef.current;
+    const to = rawNumber;
+    prevValueRef.current = to;
+
+    // Si el valor no ha cambiado, mantenerlo sin re-animar
+    if (from === to) {
+      setCount(to);
+      return;
+    }
+
+    const duration = 500;
+    const steps = 15;
+    const stepTime = Math.max(16, Math.floor(duration / steps));
+    const difference = to - from;
+    let step = 0;
 
     const timer = setInterval(() => {
-      start += increment;
-      if (start >= rawNumber) {
-        setCount(rawNumber);
+      step++;
+      if (step >= steps) {
+        setCount(to);
         clearInterval(timer);
       } else {
-        setCount(Math.floor(start));
+        const progress = step / steps;
+        // Función de salida suave (ease-out)
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        setCount(Math.round(from + difference * easeOut));
       }
     }, stepTime);
 
@@ -81,10 +96,29 @@ function AnimatedCounter({ value }) {
 
 export default function AdminDashboard() {
   const { isRecepcionista } = usePermissions();
+  const colombiaNow = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false });
+  const todayStr = colombiaNow.split(",")[0].trim();
+  const currentYear = todayStr.substring(0, 4);
+  const currentMonth = todayStr.substring(5, 7);
+
+  const [periodFilter, setPeriodFilter] = useState("all");
+  const [yearFilter, setYearFilter] = useState(currentYear);
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
+  const [periodLabel, setPeriodLabel] = useState("");
+  const [availableYears, setAvailableYears] = useState([
+    String(Number(currentYear) + 1),
+    currentYear,
+    String(Number(currentYear) - 1)
+  ]);
+
   const [todayAppointments, setTodayAppointments] = useState([]);
   const [kpis, setKpis] = useState({
     citasHoy: 0,
+    citasPeriodo: 0,
     ingresosHoy: 0,
+    ingresosPeriodo: 0,
+    conteoVentasPeriodo: 0,
     totalClientes: 0,
     stockCriticoCount: 0
   });
@@ -93,10 +127,19 @@ export default function AdminDashboard() {
   const [salesHistoryData, setSalesHistoryData] = useState([]);
   const [serviceDemandData, setServiceDemandData] = useState([]);
 
-  // Estado para la nueva métrica interactiva de Abastecimiento / Insumos por Barbero
+  // Estado para la métrica interactiva de Abastecimiento / Insumos por Barbero
   const [barbersList, setBarbersList] = useState([]);
-  const [suppliesPeriod, setSuppliesPeriod] = useState("week"); // 'week' | 'month'
+  const [suppliesPeriod, setSuppliesPeriod] = useState("month"); // 'day' | 'week' | 'month' | 'year' | 'all'
+  const [suppliesYear, setSuppliesYear] = useState(currentYear);
+  const [suppliesMonth, setSuppliesMonth] = useState(currentMonth);
+  const [suppliesDate, setSuppliesDate] = useState(todayStr);
   const [suppliesBarberId, setSuppliesBarberId] = useState("all");
+  const [suppliesAvailableYears, setSuppliesAvailableYears] = useState([
+    String(Number(currentYear) + 1),
+    currentYear,
+    String(Number(currentYear) - 1),
+    String(Number(currentYear) - 2)
+  ]);
   const [suppliesMetrics, setSuppliesMetrics] = useState({
     total_despachos: 0,
     total_articulos: 0,
@@ -105,208 +148,101 @@ export default function AdminDashboard() {
     por_barbero: []
   });
 
-  useEffect(() => {
-    try {
-      const colombiaNow = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false });
-      const todayStr = colombiaNow.split(",")[0].trim();
-      const rawApts = localStorage.getItem("barber_appointments_db");
-      const rawClients = localStorage.getItem("barber_clients_db");
-      const rawUsers = localStorage.getItem("barber_users_db");
-      const rawSales = localStorage.getItem("barber_sales_db");
-      const rawProducts = localStorage.getItem("barber_products_db");
-      const rawBarbers = localStorage.getItem("barber_barbers_db");
+  const resetSuppliesFilters = useCallback(() => {
+    setSuppliesPeriod("month");
+    setSuppliesYear(currentYear);
+    setSuppliesMonth(currentMonth);
+    setSuppliesDate(todayStr);
+    setSuppliesBarberId("all");
+  }, [currentYear, currentMonth, todayStr]);
 
-      const apts = rawApts ? JSON.parse(rawApts) : [];
-      const clients = rawClients ? JSON.parse(rawClients) : [];
-      const users = rawUsers ? JSON.parse(rawUsers) : [];
-      const sales = rawSales ? JSON.parse(rawSales) : [];
-      const products = rawProducts ? JSON.parse(rawProducts) : [];
-      const barbers = rawBarbers ? JSON.parse(rawBarbers) : [
-        { id_barbero: 1, nombre: "Carlos", apellido: "Rodríguez", especialidad: "Corte Clásico & Fade" }
-      ];
-      setBarbersList(barbers);
-
-      const getBarberName = (id_barbero) => {
-        const found = barbers.find((b) => Number(b.id_barbero) === Number(id_barbero));
-        return found ? `${found.nombre} ${found.apellido || ""}`.trim() : "Barbero";
-      };
-
-      // 1. Citas del Día
-      const todayList = Array.isArray(apts) ? apts.filter((a) => a.fecha === todayStr) : [];
-      if (todayList.length > 0) {
-        const formatted = todayList.map((a) => {
-          let clientName = a.cliente_nombre || "";
-          if (!clientName || clientName === "Cliente") {
-            const foundClient = clients.find(
-              (c) =>
-                Number(c.id_cliente) === Number(a.id_cliente) ||
-                (a.id_usuario && Number(c.id_usuario) === Number(a.id_usuario))
-            );
-            if (foundClient) {
-              clientName = `${foundClient.nombre} ${foundClient.apellido || ""}`.trim();
-            } else if (a.id_usuario) {
-              const foundUser = users.find((u) => Number(u.id_usuario) === Number(a.id_usuario));
-              if (foundUser) clientName = `${foundUser.nombre} ${foundUser.apellido || ""}`.trim();
-            }
-          }
-          if (!clientName) clientName = "Cliente Registrado";
-
-          return {
-            time: (a.hora || "09:00").substring(0, 5),
-            client: clientName,
-            barber: a.barbero_nombre || getBarberName(a.id_barbero),
-            service: a.nombre_item || a.servicio_nombre || "Corte Clásico",
-            status: a.estado || "Programada"
-          };
-        });
-        setTodayAppointments(formatted);
-      } else {
-        setTodayAppointments([]);
-      }
-
-      // 2. Ventas del Día
-      const todaySales = Array.isArray(sales)
-        ? sales.filter((s) => s.fecha && s.fecha.startsWith(todayStr) && s.estado !== "Anulada")
-        : [];
-      const totalIngresos = todaySales.reduce((sum, s) => sum + Number(s.total || 0), 0);
-
-      // 3. Inventario Crítico
-      const critProds = Array.isArray(products)
-        ? products
-            .filter((p) => p.stock !== undefined && Number(p.stock) <= 5 && p.estado === 1)
-            .map((p) => ({
-              name: p.nombre,
-              stock: Number(p.stock),
-              min: 10,
-              category: p.categoria || "Insumo",
-              percent: Math.min(Math.round((Number(p.stock) / 10) * 100), 100)
-            }))
-        : [];
-      setCriticalInventory(critProds);
-
-      // 4. KPIs
-      setKpis({
-        citasHoy: todayList.length,
-        ingresosHoy: totalIngresos,
-        totalClientes: Array.isArray(clients) ? clients.length : 0,
-        stockCriticoCount: critProds.length
-      });
-
-      // 5. Podio de Barberos
-      const podium = barbers.slice(0, 3).map((b, idx) => {
-        const bCitas = Array.isArray(apts)
-          ? apts.filter((a) => Number(a.id_barbero) === Number(b.id_barbero) && a.estado === "Completada").length
-          : 0;
-        const bIngresos = 0;
-
-        const medals = [
-          { color: "bg-amber-500/20 text-amber-500 border-amber-500/40", badge: "Turno Principal", rank: 1 },
-          { color: "bg-slate-300/20 text-slate-300 border-slate-300/40", badge: "Estación 2", rank: 2 },
-          { color: "bg-amber-700/20 text-amber-600 border-amber-700/40", badge: "Estación 3", rank: 3 }
-        ];
-
-        return {
-          rank: medals[idx].rank,
-          name: `${b.nombre} ${b.apellido || ""}`.trim(),
-          specialty: b.especialidad || "Estilista Profesional",
-          citas: bCitas,
-          ingresos: `$${bIngresos.toLocaleString("es-CO")}`,
-          satisfaction: bCitas > 0 ? "100%" : "—",
-          medalColor: medals[idx].color,
-          badge: medals[idx].badge
-        };
-      });
-      setTopBarbers(podium);
-
-      // 6. Gráficas
-      if (Array.isArray(sales) && sales.length > 0) {
-        setSalesHistoryData([]);
-      } else {
-        setSalesHistoryData([]);
-      }
-
-      if (Array.isArray(apts) && apts.length > 0) {
-        setServiceDemandData([]);
-      } else {
-        setServiceDemandData([]);
-      }
-    } catch {
-      // Manejo seguro
+  const suppliesPeriodLabel = useMemo(() => {
+    if (suppliesPeriod === "day") {
+      const d = suppliesDate || todayStr;
+      return d === todayStr ? `hoy (${d})` : `el día ${d}`;
     }
+    if (suppliesPeriod === "week") {
+      return "la semana en curso";
+    }
+    if (suppliesPeriod === "month") {
+      const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+      const mIdx = parseInt(suppliesMonth || currentMonth, 10) - 1;
+      const mName = months[mIdx] || "este mes";
+      return `${mName} de ${suppliesYear || currentYear}`;
+    }
+    if (suppliesPeriod === "year") {
+      return `el año ${suppliesYear || currentYear}`;
+    }
+    return "todo el histórico";
+  }, [suppliesPeriod, suppliesDate, suppliesMonth, suppliesYear, todayStr, currentMonth, currentYear]);
 
-    // Sondeo en tiempo real del dashboard y caja cada 4 segundos
-    const syncRealtime = () => {
-      apiRequest("/api/dashboard/admin")
-        .then((data) => {
-          if (data) {
-            setKpis((prev) => ({
-              ...prev,
-              ingresosHoy: data.ventas_hoy !== undefined ? Number(data.ventas_hoy) : prev.ingresosHoy,
-              citasHoy: data.citas_hoy !== undefined ? Number(data.citas_hoy) : prev.citasHoy,
-              stockCriticoCount: data.productos_bajo_stock !== undefined ? Number(data.productos_bajo_stock) : prev.stockCriticoCount
-            }));
-          }
-        })
-        .catch(() => {});
+  // Sincronización en tiempo real centralizada con el backend (100% datos reales)
+  const syncRealtime = useCallback(() => {
+    const params = new URLSearchParams();
+    if (periodFilter) params.set("period", periodFilter);
+    if (yearFilter && yearFilter !== "all") params.set("year", yearFilter);
+    if (monthFilter && monthFilter !== "all") params.set("month", monthFilter);
+    if (dateFilter) params.set("date", dateFilter);
 
-      apiRequest("/api/sales")
-        .then((freshSales) => {
-          if (Array.isArray(freshSales)) {
-            try {
-              localStorage.setItem("barber_sales_db", JSON.stringify(freshSales));
-            } catch {}
-            const colombiaNow = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false });
-            const todayStr = colombiaNow.split(",")[0].trim();
-            const todaySales = freshSales.filter((s) => s.fecha && s.fecha.startsWith(todayStr) && s.estado !== "Anulada");
-            const totalIngresos = todaySales.reduce((sum, s) => sum + Number(s.total || 0), 0);
-            setKpis((prev) => ({
-              ...prev,
-              ingresosHoy: totalIngresos
-            }));
-          }
-        })
-        .catch(() => {});
-    };
-
-    syncRealtime();
-    const dashInterval = setInterval(syncRealtime, 4000);
-    const onWindowFocus = () => syncRealtime();
-    window.addEventListener("focus", onWindowFocus);
-
-    return () => {
-      clearInterval(dashInterval);
-      window.removeEventListener("focus", onWindowFocus);
-    };
-  }, []);
-
-  // Carga de la métrica de consumo de insumos por barbero
-  useEffect(() => {
-    const fetchSuppliesMetrics = () => {
-      apiRequest(`/api/dashboard/supplies?period=${suppliesPeriod}&barberId=${suppliesBarberId}`)
-        .then((data) => {
-          if (data) {
-            setSuppliesMetrics(data);
-          }
-        })
-        .catch(() => {});
-    };
-
-    fetchSuppliesMetrics();
-  }, [suppliesPeriod, suppliesBarberId]);
-
-  // Sincronización reactiva instantánea con cambios de insumos y catálogo de productos
-  useDataSync([SYNC_ENTITIES.PRODUCTS, SYNC_ENTITIES.SUPPLIES, SYNC_ENTITIES.STATION_SUPPLIES, SYNC_ENTITIES.WAREHOUSE_ITEMS], () => {
-    // 1. Recargar métricas de abastecimiento
-    apiRequest(`/api/dashboard/supplies?period=${suppliesPeriod}&barberId=${suppliesBarberId}`)
+    apiRequest(`/api/dashboard/admin?${params.toString()}`)
       .then((data) => {
-        if (data) setSuppliesMetrics(data);
+        if (data) {
+          setKpis({
+            citasHoy: data.citas_hoy !== undefined ? Number(data.citas_hoy) : 0,
+            citasPeriodo: data.citas_periodo !== undefined ? Number(data.citas_periodo) : Number(data.citas_hoy || 0),
+            ingresosHoy: data.ventas_hoy !== undefined ? Number(data.ventas_hoy) : 0,
+            ingresosPeriodo: data.ventas_periodo !== undefined ? Number(data.ventas_periodo) : Number(data.ventas_hoy || 0),
+            conteoVentasPeriodo: Number(data.conteo_ventas_periodo || 0),
+            totalClientes: data.clientes_activos !== undefined ? Number(data.clientes_activos) : 0,
+            stockCriticoCount: data.productos_bajo_stock !== undefined ? Number(data.productos_bajo_stock) : 0
+          });
+
+          if (data.period_label) setPeriodLabel(data.period_label);
+          if (Array.isArray(data.available_years) && data.available_years.length > 0) {
+            setAvailableYears(data.available_years);
+          }
+          if (Array.isArray(data.top_barberos)) {
+            setTopBarbers(data.top_barberos);
+          }
+          if (Array.isArray(data.balance_financiero)) {
+            setSalesHistoryData(data.balance_financiero);
+          }
+          if (Array.isArray(data.servicios_demandados)) {
+            setServiceDemandData(data.servicios_demandados);
+          }
+        }
+      })
+      .catch((err) => console.warn("[AdminDashboard] Error en syncRealtime:", err));
+  }, [periodFilter, yearFilter, monthFilter, dateFilter]);
+
+  // Carga de datos operacionales (Barberos, Citas de hoy, Stock crítico)
+  const loadOperationalData = useCallback(() => {
+    apiRequest("/api/barbers")
+      .then((barbers) => {
+        if (Array.isArray(barbers) && barbers.length > 0) {
+          setBarbersList(barbers);
+        }
       })
       .catch(() => {});
 
-    // 2. Recargar inventario crítico y KPIs
+    apiRequest(`/api/appointments?fecha=${todayStr}`)
+      .then((apts) => {
+        if (Array.isArray(apts)) {
+          const formatted = apts.map((a) => ({
+            time: (a.hora || "09:00").substring(0, 5),
+            client: a.cliente_nombre || a.nombre_cliente || "Cliente",
+            barber: a.barbero_nombre || a.nombre_barbero || "Barbero",
+            service: a.nombre_item || a.servicio_nombre || "Corte Clásico",
+            status: a.estado || "Programada"
+          }));
+          setTodayAppointments(formatted);
+        }
+      })
+      .catch(() => {});
+
     apiRequest("/api/products")
-      .then((data) => {
-        const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+      .then((prods) => {
+        const list = Array.isArray(prods) ? prods : (Array.isArray(prods?.data) ? prods.data : []);
         if (list && list.length > 0) {
           const crit = list
             .filter((p) => p.stock !== undefined && Number(p.stock) <= 5 && p.estado === 1)
@@ -318,14 +254,93 @@ export default function AdminDashboard() {
               percent: Math.min(Math.round((Number(p.stock) / 10) * 100), 100)
             }));
           setCriticalInventory(crit);
-          setKpis((prev) => ({ ...prev, stockCriticoCount: crit.length }));
-          try {
-            localStorage.setItem("barber_products_db", JSON.stringify(json.data));
-          } catch {}
         }
       })
       .catch(() => {});
-  });
+  }, [todayStr]);
+
+  // Carga inicial operativa
+  useEffect(() => {
+    loadOperationalData();
+  }, [loadOperationalData]);
+
+  // Sincronización periódica y ante cambios de filtros
+  useEffect(() => {
+    syncRealtime();
+    const dashInterval = setInterval(syncRealtime, 20000);
+    const onWindowFocus = () => syncRealtime();
+    window.addEventListener("focus", onWindowFocus);
+
+    return () => {
+      clearInterval(dashInterval);
+      window.removeEventListener("focus", onWindowFocus);
+    };
+  }, [syncRealtime]);
+
+  // Carga de la métrica de consumo de insumos por barbero
+  const fetchSuppliesMetrics = useCallback(() => {
+    const params = new URLSearchParams();
+    params.set("barberId", suppliesBarberId);
+    params.set("period", suppliesPeriod);
+    if (suppliesPeriod === "day" || suppliesDate) {
+      params.set("date", suppliesDate || todayStr);
+    }
+    if (suppliesPeriod === "month") {
+      params.set("month", suppliesMonth || currentMonth);
+      params.set("year", suppliesYear || currentYear);
+    }
+    if (suppliesPeriod === "year" || suppliesYear) {
+      params.set("year", suppliesYear);
+    }
+
+    apiRequest(`/api/dashboard/supplies?${params.toString()}`)
+      .then((data) => {
+        if (data) {
+          setSuppliesMetrics(data);
+          if (Array.isArray(data.availableYears) && data.availableYears.length > 0) {
+            setSuppliesAvailableYears((prev) => {
+              const set = new Set([...prev, ...data.availableYears.map(String)]);
+              return Array.from(set).sort((a, b) => Number(b) - Number(a));
+            });
+          }
+        }
+      })
+      .catch(() => {});
+  }, [suppliesBarberId, suppliesPeriod, suppliesYear, suppliesMonth, suppliesDate, currentYear, currentMonth, todayStr]);
+
+  useEffect(() => {
+    fetchSuppliesMetrics();
+  }, [fetchSuppliesMetrics]);
+
+  // Sincronización reactiva instantánea con cambios de cualquier entidad crítica
+  useDataSync(
+    [
+      SYNC_ENTITIES.PRODUCTS,
+      SYNC_ENTITIES.SUPPLIES,
+      SYNC_ENTITIES.STATION_SUPPLIES,
+      SYNC_ENTITIES.WAREHOUSE_ITEMS,
+      SYNC_ENTITIES.SALES,
+      SYNC_ENTITIES.APPOINTMENTS,
+      SYNC_ENTITIES.PURCHASES
+    ],
+    () => {
+      // 1. Recargar métricas de abastecimiento
+      fetchSuppliesMetrics();
+
+      // 2. Recargar métricas del dashboard general (ventas, citas, clientes, gráficos)
+      syncRealtime();
+
+      // 3. Recargar inventario y citas operativas
+      loadOperationalData();
+    }
+  );
+
+  const resetFilters = () => {
+    setPeriodFilter("all");
+    setYearFilter("all");
+    setMonthFilter("all");
+    setDateFilter("");
+  };
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -372,13 +387,32 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {/* Filtro Temporal y Selector de Año */}
+      <FinancialPeriodFilter
+        period={periodFilter}
+        onPeriodChange={setPeriodFilter}
+        year={yearFilter}
+        onYearChange={setYearFilter}
+        month={monthFilter}
+        onMonthChange={setMonthFilter}
+        date={dateFilter}
+        onDateChange={setDateFilter}
+        onReset={resetFilters}
+        availableYears={availableYears}
+        title="Filtro de Rendimiento Financiero y Ventas"
+      />
+
       {/* KPIs Dinámicos */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         <SpotlightCard>
           <KPICardContent
-            title="Citas Hoy"
-            value={kpis.citasHoy}
-            change={kpis.citasHoy === 0 ? "Agenda libre" : `${kpis.citasHoy} turno(s) activo(s)`}
+            title={periodFilter === "day" ? "Citas Hoy" : `Citas (${periodLabel || "Período"})`}
+            value={periodFilter === "day" ? kpis.citasHoy : (kpis.citasPeriodo !== undefined ? kpis.citasPeriodo : kpis.citasHoy)}
+            change={
+              periodFilter === "day"
+                ? (kpis.citasHoy === 0 ? "Agenda libre" : `${kpis.citasHoy} turno(s) activo(s)`)
+                : `${kpis.citasPeriodo || 0} cita(s) en ${periodLabel || "período"}`
+            }
             positive={true}
             icon={<Calendar className="h-5 w-5 text-primary" />}
             colorClass="bg-primary/10 text-primary"
@@ -387,9 +421,13 @@ export default function AdminDashboard() {
 
         <SpotlightCard>
           <KPICardContent
-            title="Ingresos del Día"
-            value={`$${kpis.ingresosHoy.toLocaleString("es-CO")}`}
-            change={kpis.ingresosHoy === 0 ? "Sin cobros aún" : "+100% transacciones"}
+            title={periodFilter === "day" ? "Ingresos del Día" : `Ingresos (${periodLabel || "Período"})`}
+            value={`$${Number(periodFilter === "day" ? kpis.ingresosHoy : (kpis.ingresosPeriodo !== undefined ? kpis.ingresosPeriodo : kpis.ingresosHoy)).toLocaleString("es-CO")}`}
+            change={
+              periodFilter === "day"
+                ? (kpis.ingresosHoy === 0 ? "Sin cobros aún" : `${kpis.conteoVentasPeriodo || 0} venta(s) hoy`)
+                : `${kpis.conteoVentasPeriodo || 0} venta(s) registradas`
+            }
             positive={true}
             icon={<DollarSign className="h-5 w-5 text-emerald-500" />}
             colorClass="bg-emerald-500/10 text-emerald-500"
@@ -419,14 +457,16 @@ export default function AdminDashboard() {
         </SpotlightCard>
       </div>
 
-      {/* PODIO DE BARBEROS DEL MES */}
+      {/* PODIO DE BARBEROS DESTACADOS */}
       <motion.div variants={itemVariants} className="space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Crown className="h-5 w-5 text-amber-500" />
             <h2 className="text-lg font-bold text-foreground tracking-tight">Podio de Barberos Destacados</h2>
           </div>
-          <span className="text-xs text-muted-foreground font-medium">Rendimiento acumulado este mes</span>
+          <span className="text-xs text-muted-foreground font-medium">
+            Rendimiento acumulado: {periodLabel || "Período actual"}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -484,7 +524,7 @@ export default function AdminDashboard() {
               <p className="text-xs text-muted-foreground">Comparativa de Ventas vs Compras a Proveedores</p>
             </div>
             <span className="text-xs font-bold text-muted-foreground bg-secondary px-2.5 py-1 rounded-lg border border-border">
-              Histórico
+              {yearFilter && yearFilter !== "all" ? `Año ${yearFilter}` : "Histórico"}
             </span>
           </div>
 
@@ -619,84 +659,66 @@ export default function AdminDashboard() {
             </div>
 
             {/* Recuadros de los Filtros de la Métrica */}
-            <div className="p-4 rounded-xl bg-secondary/25 border border-border/70 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
-                {/* Recuadro 1: Selector de Barbero */}
-                <div className="sm:col-span-7 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <Scissors className="w-3 h-3 text-primary" />
-                      Barbero a Consultar
-                    </label>
-                    {suppliesBarberId !== "all" && (
-                      <button
-                        type="button"
-                        onClick={() => setSuppliesBarberId("all")}
-                        className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                        Ver todos
-                      </button>
-                    )}
-                  </div>
-                  <SearchableSelect
-                    value={String(suppliesBarberId)}
-                    onChange={(val) => setSuppliesBarberId(val)}
-                    options={dashboardBarberOptions}
-                    placeholder="Seleccionar barbero..."
-                    searchPlaceholder="Buscar por nombre o especialidad..."
-                    icon={<User className="w-3.5 h-3.5 text-primary" />}
-                    size="md"
-                    searchable={true}
-                    className="w-full"
-                  />
-                </div>
-
-                {/* Recuadro 2: Período de Tiempo */}
-                <div className="sm:col-span-5 space-y-1">
+            <div className="space-y-3">
+              {/* Selector de Barbero */}
+              <div className="p-4 rounded-xl bg-secondary/25 border border-border/70 space-y-2">
+                <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <Calendar className="w-3 h-3 text-amber-500" />
-                    Ventana de Tiempo
+                    <Scissors className="w-3 h-3 text-primary" />
+                    Barbero a Consultar
                   </label>
-                  <div className="flex items-center gap-1 p-1 bg-background border border-border rounded-xl h-[42px]">
+                  {suppliesBarberId !== "all" && (
                     <button
                       type="button"
-                      onClick={() => setSuppliesPeriod("week")}
-                      className={`flex-1 h-full rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
-                        suppliesPeriod === "week"
-                          ? "bg-primary text-primary-foreground shadow-xs font-extrabold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                      }`}
+                      onClick={() => setSuppliesBarberId("all")}
+                      className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-0.5 cursor-pointer"
                     >
-                      Esta Semana
+                      <X className="w-3 h-3" />
+                      Ver todos
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setSuppliesPeriod("month")}
-                      className={`flex-1 h-full rounded-lg text-xs font-bold transition-all cursor-pointer text-center ${
-                        suppliesPeriod === "month"
-                          ? "bg-primary text-primary-foreground shadow-xs font-extrabold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                      }`}
-                    >
-                      Este Mes
-                    </button>
-                  </div>
+                  )}
                 </div>
+                <SearchableSelect
+                  value={String(suppliesBarberId)}
+                  onChange={(val) => setSuppliesBarberId(val)}
+                  options={dashboardBarberOptions}
+                  placeholder="Seleccionar barbero..."
+                  searchPlaceholder="Buscar por nombre o especialidad..."
+                  icon={<User className="w-3.5 h-3.5 text-primary" />}
+                  size="md"
+                  searchable={true}
+                  className="w-full"
+                />
+
+                {/* Ficha rápida si hay barbero seleccionado */}
+                {selectedSuppliesBarber && (
+                  <div className="pt-2 border-t border-border/50 flex items-center justify-between flex-wrap gap-2 text-xs">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      Viendo consumo de: <strong className="text-foreground">{selectedSuppliesBarber.nombre} {selectedSuppliesBarber.apellido || ""}</strong> ({selectedSuppliesBarber.especialidad || "Estilista"})
+                    </span>
+                    <span className="text-[11px] text-amber-500 font-bold font-mono">
+                      Costo estimado: ${Number(suppliesMetrics.total_costo_estimado || 0).toLocaleString("es-CO")}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {/* Ficha rápida si hay barbero seleccionado */}
-              {selectedSuppliesBarber && (
-                <div className="pt-2.5 border-t border-border/50 flex items-center justify-between flex-wrap gap-2 text-xs">
-                  <span className="text-muted-foreground flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    Viendo consumo de: <strong className="text-foreground">{selectedSuppliesBarber.nombre} {selectedSuppliesBarber.apellido || ""}</strong> ({selectedSuppliesBarber.especialidad || "Estilista"})
-                  </span>
-                  <span className="text-[11px] text-amber-500 font-bold font-mono">
-                    Costo estimado: ${Number(suppliesMetrics.total_costo_estimado || 0).toLocaleString("es-CO")}
-                  </span>
-                </div>
-              )}
+              {/* Filtro Temporal y Selector de Año para Consumo de Insumos */}
+              <FinancialPeriodFilter
+                period={suppliesPeriod}
+                onPeriodChange={setSuppliesPeriod}
+                year={suppliesYear}
+                onYearChange={setSuppliesYear}
+                month={suppliesMonth}
+                onMonthChange={setSuppliesMonth}
+                date={suppliesDate}
+                onDateChange={setSuppliesDate}
+                onReset={resetSuppliesFilters}
+                availableYears={suppliesAvailableYears}
+                title="Filtro Temporal de Consumo de Insumos (Día, Semana, Mes, Año)"
+                className="bg-secondary/25 border-border/70"
+              />
             </div>
 
         {/* Resumen de Valores de la Métrica */}
@@ -750,7 +772,7 @@ export default function AdminDashboard() {
         {suppliesMetrics.top_consumibles && suppliesMetrics.top_consumibles.length > 0 ? (
           <div className="space-y-2.5 pt-2 border-t border-border/50">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
-              Insumos más gastados en {suppliesPeriod === "week" ? "la semana" : "el mes"} por {suppliesBarberId === "all" ? "el equipo" : "este barbero"}:
+              Insumos más gastados en {suppliesPeriodLabel} por {suppliesBarberId === "all" ? "el equipo" : "este barbero"}:
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
               {suppliesMetrics.top_consumibles.slice(0, 6).map((prod, idx) => (
@@ -770,7 +792,7 @@ export default function AdminDashboard() {
           </div>
         ) : (
           <div className="py-4 text-center rounded-xl bg-secondary/10 border border-dashed border-border/50 text-xs text-muted-foreground">
-            No hay insumos despachados registrados para {suppliesBarberId === "all" ? "ningún barbero" : "este barbero"} en {suppliesPeriod === "week" ? "la semana actual" : "el mes actual"}.
+            No hay insumos despachados registrados para {suppliesBarberId === "all" ? "ningún barbero" : "este barbero"} en {suppliesPeriodLabel}.
           </div>
         )}
       </motion.div>

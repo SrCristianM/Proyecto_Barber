@@ -1,5 +1,7 @@
-import { Routes, Route, Navigate, Link } from "react-router";
+import { Routes, Route, Navigate, Link, useLocation } from "react-router";
+import { useEffect } from "react";
 import { AlertCircle } from "lucide-react";
+import { getSavedThemeForContext, applyThemeClass, VIEW_THEME_KEYS } from "../shared/hooks/useViewTheme";
 import AdminDashboard from "../shared/dashboard/AdminDashboard";
 import RolesPage from "./admin/roles/pages/RolesPage";
 import UsersPage from "./admin/users/pages/UsersPage";
@@ -20,6 +22,7 @@ import LandingPage from "./landing/pages/LandingPage";
 import Login from "./auth/pages/Login";
 import Register from "./auth/pages/Register";
 import ForgotPassword from "./auth/pages/ForgotPassword";
+import ActivateAccount from "./auth/pages/ActivateAccount";
 import DashboardLayout from "./admin/layout/DashboardLayout";
 import AccessDenied from "./admin/shared/components/AccessDenied";
 import ErrorBoundary from "../shared/components/ErrorBoundary";
@@ -35,6 +38,7 @@ import ClientBookingPage from "./client/pages/ClientBookingPage";
 import ClientMyAppointmentsPage from "./client/pages/ClientMyAppointmentsPage";
 import ClientMyPurchasesPage from "./client/pages/ClientMyPurchasesPage";
 import ClientProfilePage from "./client/pages/ClientProfilePage";
+import ClientReschedulePage from "./client/pages/ClientReschedulePage";
 
 // Portal del Barbero
 import BarberLayout from "./barber/layout/BarberLayout";
@@ -107,7 +111,7 @@ function ModuleGuard({ moduleName, children }) {
  * Si el usuario es rol CLIENTE (id_rol === 4), se redirige a /portal.
  * Si el usuario es rol BARBERO (id_rol === 3), se redirige a /barbero.
  */
-function AdminRoute({ isAuthenticated, isDark, setIsDark }) {
+function AdminRoute({ isAuthenticated }) {
   if (!hasActiveSession(isAuthenticated)) {
     return <Navigate to="/login" replace />;
   }
@@ -120,7 +124,7 @@ function AdminRoute({ isAuthenticated, isDark, setIsDark }) {
     return <Navigate to="/barbero" replace />;
   }
 
-  return <DashboardLayout isDark={isDark} setIsDark={setIsDark} />;
+  return <DashboardLayout />;
 }
 
 /**
@@ -129,7 +133,7 @@ function AdminRoute({ isAuthenticated, isDark, setIsDark }) {
  * Si el usuario es rol ADMINISTRADOR (id_rol === 1), se redirige a /dashboard.
  * Si el usuario es rol BARBERO (id_rol === 3), se redirige a /barbero.
  */
-function ClientRoute({ isAuthenticated, isDark, setIsDark, onLogout }) {
+function ClientRoute({ isAuthenticated, onLogout }) {
   if (!hasActiveSession(isAuthenticated)) {
     return <Navigate to="/login" replace />;
   }
@@ -142,7 +146,7 @@ function ClientRoute({ isAuthenticated, isDark, setIsDark, onLogout }) {
     return <Navigate to="/barbero" replace />;
   }
 
-  return <ClientLayout isDark={isDark} setIsDark={setIsDark} onLogout={onLogout} />;
+  return <ClientLayout onLogout={onLogout} />;
 }
 
 /**
@@ -151,7 +155,7 @@ function ClientRoute({ isAuthenticated, isDark, setIsDark, onLogout }) {
  * Si el usuario es rol ADMINISTRADOR (id_rol === 1), se redirige a /dashboard.
  * Si el usuario es rol CLIENTE (id_rol === 4), se redirige a /portal.
  */
-function BarberRoute({ isAuthenticated, isDark, setIsDark, onLogout }) {
+function BarberRoute({ isAuthenticated, onLogout }) {
   if (!hasActiveSession(isAuthenticated)) {
     return <Navigate to="/login" replace />;
   }
@@ -164,7 +168,7 @@ function BarberRoute({ isAuthenticated, isDark, setIsDark, onLogout }) {
     return <Navigate to="/portal" replace />;
   }
 
-  return <BarberLayout isDark={isDark} setIsDark={setIsDark} onLogout={onLogout} />;
+  return <BarberLayout onLogout={onLogout} />;
 }
 
 /**
@@ -220,6 +224,23 @@ function AdminManualRedirect({ targetAdminPath }) {
  * Coexistencia estricta entre la Interfaz Administrativa, el Portal del Cliente y el Portal del Barbero.
  */
 export default function AppRoutes({ isDark, setIsDark, isAuthenticated, onLogin, onLogout }) {
+  const location = useLocation();
+
+  useEffect(() => {
+    const path = location.pathname;
+    if (
+      path === "/" ||
+      path === "/login" ||
+      path === "/register" ||
+      path === "/forgot-password" ||
+      path === "/reset-password" ||
+      path.startsWith("/activar-cuenta")
+    ) {
+      const isPublicDark = getSavedThemeForContext(VIEW_THEME_KEYS.PUBLIC);
+      applyThemeClass(isPublicDark);
+    }
+  }, [location.pathname]);
+
   return (
     <ErrorBoundary>
       <Routes>
@@ -229,11 +250,15 @@ export default function AppRoutes({ isDark, setIsDark, isAuthenticated, onLogin,
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ForgotPassword />} />
+        <Route path="/activar-cuenta" element={<ActivateAccount />} />
+        <Route path="/activar-cuenta/:token" element={<ActivateAccount />} />
+        <Route path="/citas/reagendar" element={<ClientReschedulePage />} />
+        <Route path="/citas/reagendar/:token" element={<ClientReschedulePage />} />
 
         {/* RUTA ADMINISTRATIVA (ROL: ADMINISTRADOR Y RECEPCIONISTA SEGÚN PERMISOS) */}
         <Route
           path="/dashboard"
-          element={<AdminRoute isAuthenticated={isAuthenticated} isDark={isDark} setIsDark={setIsDark} />}
+          element={<AdminRoute isAuthenticated={isAuthenticated} />}
         >
           <Route index element={<AdminDashboard />} />
           <Route path="roles" element={<ModuleGuard moduleName="roles"><RolesPage /></ModuleGuard>} />
@@ -253,7 +278,7 @@ export default function AppRoutes({ isDark, setIsDark, isAuthenticated, onLogin,
           <Route path="supplies" element={<ModuleGuard moduleName="abastecimiento"><AdminStationSuppliesPage /></ModuleGuard>} />
           <Route path="estaciones" element={<ModuleGuard moduleName="abastecimiento"><AdminStationSuppliesPage /></ModuleGuard>} />
           <Route path="bodega" element={<ModuleGuard moduleName="abastecimiento"><AdminStationSuppliesPage /></ModuleGuard>} />
-          <Route path="settings" element={<ModuleGuard moduleName="settings"><SettingsPage isDark={isDark} setIsDark={setIsDark} /></ModuleGuard>} />
+          <Route path="settings" element={<ModuleGuard moduleName="settings"><SettingsPage /></ModuleGuard>} />
         </Route>
 
         {/* RUTA PORTAL CLIENTE (ROL: CLIENTE) */}
@@ -262,8 +287,6 @@ export default function AppRoutes({ isDark, setIsDark, isAuthenticated, onLogin,
           element={
             <ClientRoute
               isAuthenticated={isAuthenticated}
-              isDark={isDark}
-              setIsDark={setIsDark}
               onLogout={onLogout}
             />
           }
@@ -284,8 +307,6 @@ export default function AppRoutes({ isDark, setIsDark, isAuthenticated, onLogin,
           element={
             <BarberRoute
               isAuthenticated={isAuthenticated}
-              isDark={isDark}
-              setIsDark={setIsDark}
               onLogout={onLogout}
             />
           }

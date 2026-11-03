@@ -5248,6 +5248,61 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Público / Landing Page",
+      "item": [
+        {
+          "name": "Obtener Catálogo Público y Cupos Reales por Barbero",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/public/landing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "public",
+                "landing"
+              ]
+            },
+            "description": "Obtiene servicios, paquetes, productos y barberos activos sin exponer PII, incluyendo el cálculo en tiempo real sobre 20 cupos diarios por barbero (citas_hoy, turnos_hoy = 20 y cupos_libres_hoy)."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Barberos exponen turnos_hoy = 20 y cupos_libres_hoy reales\", function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.success).to.be.true;",
+                  "    pm.expect(json.data.barbers).to.be.an(\"array\");",
+                  "    json.data.barbers.forEach((b) => {",
+                  "        pm.expect(b.turnos_hoy).to.eql(20);",
+                  "        pm.expect(b.cupos_libres_hoy).to.eql(Math.max(0, 20 - b.citas_hoy));",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

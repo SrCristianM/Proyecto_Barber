@@ -27,7 +27,7 @@ export default function SaleFormModal({
 
   const currentUser = activeUsers.find((u) => u.id_usuario === Number(formData.id_usuario)) || activeUsers[0];
   const [selectedCatalogId, setSelectedCatalogId] = useState(activeCatalog[0]?.id_item || activeCatalog[0]?.id || "");
-  const [addQty, setAddQty] = useState(1);
+  const [addQty, setAddQty] = useState("1");
   const [errors, setErrors] = useState({});
 
   const catalogOptions = (activeCatalog || []).map((c) => {
@@ -46,22 +46,69 @@ export default function SaleFormModal({
   const handleAddNewItem = () => {
     const item = activeCatalog.find((c) => (c.id_item ?? c.id) === selectedCatalogId);
     if (!item) return;
-    onAddItem(item, addQty);
-    setAddQty(1);
+    const qtyToAdd = Math.max(1, parseInt(addQty, 10) || 1);
+    onAddItem(item, qtyToAdd);
+    setAddQty("1");
     if (errors.detalles) {
       setErrors((prev) => ({ ...prev, detalles: null }));
     }
   };
 
+  // Filtrar citas completadas reales que correspondan estrictamente al cliente seleccionado
+  const clientCompletedAppointments = (() => {
+    if (!formData.id_cliente) return [];
+    try {
+      const raw = localStorage.getItem("barber_appointments_db");
+      const apts = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(apts)) return [];
+      return apts.filter(
+        (a) =>
+          Number(a.id_cliente) === Number(formData.id_cliente) &&
+          ["Completada", "Realizada"].includes(a.estado)
+      );
+    } catch {
+      return [];
+    }
+  })();
+
+  const appointmentOriginOptions = (() => {
+    const base = [{ value: "directo", label: "Venta Directa en Mostrador (Sin cita previa)" }];
+    if (!formData.id_cliente) {
+      return [{ value: "directo", label: "Venta Directa en Mostrador (Sin cita previa)" }];
+    }
+    if (clientCompletedAppointments.length === 0) {
+      return [{ value: "directo", label: "Venta Directa (Sin citas completadas registradas)" }];
+    }
+    clientCompletedAppointments.forEach((a) => {
+      base.push({
+        value: String(a.id_cita),
+        label: `Cita #${a.id_cita} — ${(a.servicios || []).map((s) => s.nombre).join(" + ") || a.servicio_nombre || "Servicio"} (${a.fecha ? a.fecha.substring(0, 10) : ""} ${a.hora ? a.hora.substring(0, 5) : ""})`
+      });
+    });
+    return base;
+  })();
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    const result = validateSaleForm(formData);
+    const cleanDetalles = (formData.detalles || []).map((d) => {
+      const q = Math.max(1, parseInt(d.cantidad, 10) || 1);
+      return {
+        ...d,
+        cantidad: q,
+        subtotal: q * Number(d.precio_unitario || 0)
+      };
+    });
+    const cleanTotal = cleanDetalles.reduce((sum, d) => sum + Number(d.subtotal), 0);
+    const cleanFormData = { ...formData, detalles: cleanDetalles, total: cleanTotal };
+
+    const result = validateSaleForm(cleanFormData);
     if (!result.isValid) {
       setErrors(result.errors);
       return;
     }
     setErrors({});
-    onSubmit();
+    setFormData(cleanFormData);
+    onSubmit(cleanFormData);
   };
 
   return (
@@ -105,35 +152,38 @@ export default function SaleFormModal({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Cita de Origen (Opcional) */}
+          {/* Cita de Origen (Opcional - Validado para el cliente seleccionado) */}
           <div>
             <SearchableSelect
-              label="Origen de la Venta"
-              value={formData.id_cita || ""}
-              onChange={(val) =>
+              label="Origen de la Venta (Cita Completada)"
+              value={formData.id_cita ? String(formData.id_cita) : "directo"}
+              onChange={(val) => {
+                const aptId = val && val !== "directo" ? Number(val) : null;
+                const chosenApt = aptId ? clientCompletedAppointments.find((a) => Number(a.id_cita) === aptId) : null;
+                let newDetalles = [...formData.detalles];
+
+                // Si seleccionó una cita real y no hay ítems agregados, cargar automáticamente los servicios de la cita
+                if (chosenApt && formData.detalles.length === 0 && Array.isArray(chosenApt.servicios) && chosenApt.servicios.length > 0) {
+                  newDetalles = chosenApt.servicios.map((s) => ({
+                    tipo_item: "Servicio",
+                    id_servicio: s.id_servicio,
+                    id_producto: null,
+                    cantidad: 1,
+                    precio_unitario: Number(s.precio || 0),
+                    subtotal: Number(s.precio || 0),
+                    nombre: s.nombre
+                  }));
+                }
+
+                const calculatedTotal = newDetalles.reduce((sum, d) => sum + Number(d.subtotal || 0), 0);
                 setFormData({
                   ...formData,
-                  id_cita: val ? Number(val) : null
-                })
-              }
-              options={(() => {
-                const base = [{ value: "", label: "Venta Directa en Mostrador" }];
-                try {
-                  const raw = localStorage.getItem("barber_appointments_db");
-                  const apts = raw ? JSON.parse(raw) : [];
-                  if (Array.isArray(apts)) {
-                    apts.forEach((a) => {
-                      base.push({
-                        value: a.id_cita,
-                        label: `Cita #${a.id_cita} — ${a.cliente_nombre || "Cliente"} (${(a.hora || "").substring(0, 5)})`
-                      });
-                    });
-                  }
-                } catch {
-                  // Fallback seguro
-                }
-                return base;
-              })()}
+                  id_cita: aptId,
+                  detalles: newDetalles,
+                  total: calculatedTotal || formData.total
+                });
+              }}
+              options={appointmentOriginOptions}
               searchable={false}
             />
           </div>
@@ -195,7 +245,10 @@ export default function SaleFormModal({
                   min={1}
                   allowDecimal={false}
                   value={addQty}
-                  onChange={(val) => setAddQty(Math.max(1, parseInt(val, 10) || 1))}
+                  onChange={(val) => setAddQty(val)}
+                  onBlur={() => {
+                    if (!addQty || parseInt(addQty, 10) < 1) setAddQty("1");
+                  }}
                   placeholder="1"
                 />
               </div>
@@ -254,7 +307,12 @@ export default function SaleFormModal({
                           allowDecimal={false}
                           value={det.cantidad}
                           onChange={(val) => onUpdateItemQuantity(index, val)}
-                          className="w-14 mx-auto"
+                          onBlur={() => {
+                            if (!det.cantidad || parseInt(det.cantidad, 10) < 1) {
+                              onUpdateItemQuantity(index, 1);
+                            }
+                          }}
+                          className="w-16 mx-auto text-center"
                         />
                       </td>
                       <td className="py-2.5 px-3 text-right text-muted-foreground">

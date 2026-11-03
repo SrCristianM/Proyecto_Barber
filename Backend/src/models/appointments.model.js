@@ -1,11 +1,14 @@
 import { executeQuery, executeTransaction, isDatabaseConnected } from "../config/db.js";
 import { mockStore } from "../config/mockStore.js";
+import { getColombiaDateTimeString } from "../utils/dateUtils.js";
 
 export class AppointmentsRepository {
   static async findAll({ barber = "all", client = "all", date = "", status = "all", startDate = "", endDate = "" } = {}) {
     if (isDatabaseConnected()) {
       let sql = `
         SELECT c.id_cita, c.id_cliente, c.id_barbero, c.fecha, c.hora, c.estado, c.fecha_registro,
+               c.recordatorio_whatsapp_enviado, c.fecha_recordatorio_whatsapp, c.token_reagendar,
+               cl.autoriza_whatsapp,
                CONCAT(uc.nombre, ' ', uc.apellido) as cliente_nombre, uc.telefono as cliente_telefono, uc.correo as cliente_correo,
                CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre,
                COALESCE(SUM(cd.precio), 0) as total_precio
@@ -101,7 +104,8 @@ export class AppointmentsRepository {
           servicios: details,
           id_servicio: details.length > 0 ? details[0].id_servicio : null,
           precio: totalPrice,
-          total_precio: totalPrice
+          total_precio: totalPrice,
+          autoriza_whatsapp: cl ? (cl.autoriza_whatsapp ?? 1) : 1
         };
       })
       .filter((c) => {
@@ -123,8 +127,12 @@ export class AppointmentsRepository {
     if (isDatabaseConnected()) {
       const sql = `
         SELECT c.id_cita, c.id_cliente, c.id_barbero, c.fecha, c.hora, c.estado, c.fecha_registro,
+               c.recordatorio_whatsapp_enviado, c.fecha_recordatorio_whatsapp, c.token_reagendar,
+               cl.autoriza_whatsapp,
                CONCAT(uc.nombre, ' ', uc.apellido) as cliente_nombre, uc.telefono as cliente_telefono, uc.correo as cliente_correo,
-               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre
+               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre,
+               b.id_usuario as barbero_id_usuario,
+               cl.id_usuario as cliente_id_usuario
         FROM cita c
         JOIN cliente cl ON c.id_cliente = cl.id_cliente
         JOIN usuario uc ON cl.id_usuario = uc.id_usuario
@@ -180,8 +188,159 @@ export class AppointmentsRepository {
       detalles: details,
       servicios: details,
       id_servicio: details.length > 0 ? details[0].id_servicio : null,
-      precio: details.reduce((acc, curr) => acc + Number(curr.precio), 0)
+      precio: details.reduce((acc, curr) => acc + Number(curr.precio), 0),
+      autoriza_whatsapp: cl ? (cl.autoriza_whatsapp ?? 1) : 1
     };
+  }
+
+  static async findByToken(token) {
+    if (!token) return null;
+    if (isDatabaseConnected()) {
+      const sql = `
+        SELECT c.id_cita, c.id_cliente, c.id_barbero, c.fecha, c.hora, c.estado, c.fecha_registro,
+               c.recordatorio_whatsapp_enviado, c.fecha_recordatorio_whatsapp, c.token_reagendar,
+               cl.autoriza_whatsapp,
+               CONCAT(uc.nombre, ' ', uc.apellido) as cliente_nombre, uc.telefono as cliente_telefono, uc.correo as cliente_correo,
+               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre
+        FROM cita c
+        JOIN cliente cl ON c.id_cliente = cl.id_cliente
+        JOIN usuario uc ON cl.id_usuario = uc.id_usuario
+        JOIN barbero b ON c.id_barbero = b.id_barbero
+        JOIN usuario ub ON b.id_usuario = ub.id_usuario
+        WHERE c.token_reagendar = ?
+        LIMIT 1
+      `;
+      const rows = await executeQuery(sql, [token]);
+      if (!rows || rows.length === 0) return null;
+      const app = rows[0];
+      const detSql = `
+        SELECT cd.id_cita_detalle, cd.id_servicio, cd.precio, s.nombre as servicio_nombre, s.duracion_minutos
+        FROM cita_detalle cd
+        JOIN servicio s ON cd.id_servicio = s.id_servicio
+        WHERE cd.id_cita = ?
+      `;
+      app.detalles = await executeQuery(detSql, [app.id_cita]);
+      app.servicios = app.detalles;
+      return app;
+    }
+    const c = mockStore.citas.find((app) => app.token_reagendar === token);
+    if (!c) return null;
+    return this.findById(c.id_cita);
+  }
+
+  static async findLatestActiveByPhone(rawPhone) {
+    if (!rawPhone) return null;
+    const cleanPhone = String(rawPhone).replace(/[^0-9]/g, "");
+    const last10 = cleanPhone.slice(-10);
+    if (isDatabaseConnected()) {
+      const sql = `
+        SELECT c.*,
+               cl.autoriza_whatsapp,
+               CONCAT(uc.nombre, ' ', uc.apellido) as cliente_nombre, uc.telefono as cliente_telefono,
+               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre,
+               b.id_usuario as barbero_id_usuario,
+               cl.id_usuario as cliente_id_usuario
+        FROM cita c
+        JOIN cliente cl ON c.id_cliente = cl.id_cliente
+        JOIN usuario uc ON cl.id_usuario = uc.id_usuario
+        JOIN barbero b ON c.id_barbero = b.id_barbero
+        JOIN usuario ub ON b.id_usuario = ub.id_usuario
+        WHERE c.estado IN ('Programada', 'Reprogramada', 'Confirmada')
+          AND (uc.telefono LIKE CONCAT('%', ?) OR ? LIKE CONCAT('%', uc.telefono))
+        ORDER BY CASE WHEN c.fecha >= CURDATE() THEN 0 ELSE 1 END, c.fecha ASC, c.hora ASC
+        LIMIT 1
+      `;
+      const rows = await executeQuery(sql, [last10, cleanPhone]);
+      if (!rows || rows.length === 0) return null;
+      return await this.findById(rows[0].id_cita);
+    }
+    const c = mockStore.citas.find((app) => {
+      const phoneDigits = String(app.cliente_telefono || "").replace(/[^0-9]/g, "");
+      return ["Programada", "Reprogramada"].includes(app.estado) && (phoneDigits.endsWith(last10) || last10.endsWith(phoneDigits));
+    });
+    if (!c) return null;
+    return this.findById(c.id_cita);
+  }
+
+  static async findUpcomingForReminder(hoursWindow = 24) {
+    if (isDatabaseConnected()) {
+      const sql = `
+        SELECT c.id_cita, c.id_cliente, c.id_barbero, c.fecha, c.hora, c.estado,
+               c.recordatorio_whatsapp_enviado, c.token_reagendar,
+               cl.autoriza_whatsapp,
+               CONCAT(uc.nombre, ' ', uc.apellido) as cliente_nombre, uc.telefono as cliente_telefono,
+               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre
+        FROM cita c
+        JOIN cliente cl ON c.id_cliente = cl.id_cliente
+        JOIN usuario uc ON cl.id_usuario = uc.id_usuario
+        JOIN barbero b ON c.id_barbero = b.id_barbero
+        JOIN usuario ub ON b.id_usuario = ub.id_usuario
+        WHERE c.estado IN ('Programada', 'Reprogramada')
+          AND (c.recordatorio_whatsapp_enviado = 0 OR c.recordatorio_whatsapp_enviado IS NULL)
+          AND cl.autoriza_whatsapp = 1
+          AND uc.telefono IS NOT NULL
+          AND TRIM(uc.telefono) != ''
+          AND TIMESTAMP(c.fecha, c.hora) BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL ? HOUR)
+        ORDER BY CASE WHEN c.fecha >= CURDATE() THEN 0 ELSE 1 END, c.fecha ASC, c.hora ASC
+      `;
+      const appointments = await executeQuery(sql, [hoursWindow]);
+      for (const app of appointments) {
+        const detSql = `
+          SELECT cd.id_cita_detalle, cd.id_servicio, cd.precio, s.nombre as servicio_nombre
+          FROM cita_detalle cd
+          JOIN servicio s ON cd.id_servicio = s.id_servicio
+          WHERE cd.id_cita = ?
+        `;
+        app.detalles = await executeQuery(detSql, [app.id_cita]);
+      }
+      return appointments;
+    }
+
+    const now = new Date();
+    const maxTime = new Date(now.getTime() + hoursWindow * 60 * 60 * 1000);
+    return mockStore.citas
+      .filter((c) => {
+        if (!["Programada", "Reprogramada"].includes(c.estado)) return false;
+        if (c.recordatorio_whatsapp_enviado) return false;
+        const cl = mockStore.clientes.find((cli) => cli.id_cliente === c.id_cliente);
+        if (!cl || Number(cl.autoriza_whatsapp) !== 1) return false;
+        const dt = new Date(`${c.fecha}T${c.hora.substring(0, 5)}:00`);
+        return dt >= now && dt <= maxTime;
+      })
+      .map((c) => {
+        const cl = mockStore.clientes.find((cli) => cli.id_cliente === c.id_cliente);
+        const uc = cl ? mockStore.usuarios.find((u) => u.id_usuario === cl.id_usuario) : null;
+        const b = mockStore.barberos.find((barb) => barb.id_barbero === c.id_barbero);
+        const ub = b ? mockStore.usuarios.find((u) => u.id_usuario === b.id_usuario) : null;
+        return {
+          ...c,
+          cliente_nombre: uc ? `${uc.nombre} ${uc.apellido}` : "Cliente",
+          cliente_telefono: uc ? uc.telefono : "",
+          barbero_nombre: ub ? `${ub.nombre} ${ub.apellido}` : "Barbero",
+          detalles: []
+        };
+      });
+  }
+
+  static async markReminderSent(id, token) {
+    const appointmentId = Number(id);
+    const now = getColombiaDateTimeString();
+    if (isDatabaseConnected()) {
+      await executeQuery(
+        `UPDATE cita SET recordatorio_whatsapp_enviado = 1, fecha_recordatorio_whatsapp = ?, token_reagendar = ? WHERE id_cita = ?`,
+        [now, token, appointmentId]
+      );
+      return true;
+    }
+    const c = mockStore.citas.find((app) => app.id_cita === appointmentId);
+    if (c) {
+      c.recordatorio_whatsapp_enviado = 1;
+      c.fecha_recordatorio_whatsapp = now;
+      c.token_reagendar = token;
+      mockStore.saveToFile();
+      return true;
+    }
+    return false;
   }
 
   static async findConflict(barberId, date, time, excludeAppointmentId = null) {
@@ -191,7 +350,7 @@ export class AppointmentsRepository {
     if (isDatabaseConnected()) {
       let sql = `
         SELECT id_cita FROM cita
-        WHERE id_barbero = ? AND fecha = ? AND hora = ? AND estado IN ('Programada', 'Reprogramada')
+        WHERE id_barbero = ? AND fecha = ? AND hora = ? AND estado IN ('Programada', 'Confirmada', 'Reprogramada', 'En Proceso')
       `;
       const params = [bId, date, formattedTime];
       if (excludeAppointmentId) {
@@ -210,14 +369,14 @@ export class AppointmentsRepository {
         c.id_barbero === bId &&
         c.fecha === date &&
         cTime === targetTime &&
-        ["Programada", "Reprogramada"].includes(c.estado)
+        ["Programada", "Confirmada", "Reprogramada", "En Proceso"].includes(c.estado)
       );
     });
   }
 
   static async create(appointmentData, servicesWithPrice) {
     const hora = appointmentData.hora.length === 5 ? `${appointmentData.hora}:00` : appointmentData.hora;
-    const now = new Date().toISOString().replace("T", " ").substring(0, 19);
+    const now = getColombiaDateTimeString();
 
     return await executeTransaction(async (conn) => {
       if (isDatabaseConnected() && conn) {
@@ -253,7 +412,8 @@ export class AppointmentsRepository {
         fecha: appointmentData.fecha,
         hora,
         estado: appointmentData.estado || "Programada",
-        fecha_registro: now
+        fecha_registro: now,
+        recordatorio_whatsapp_enviado: 0
       };
       mockStore.citas.push(newCita);
 

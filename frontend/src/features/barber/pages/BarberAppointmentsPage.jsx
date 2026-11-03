@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import SearchableSelect from "../../admin/shared/components/SearchableSelect";
 import Modal from "../../admin/shared/components/Modal";
+import TablePagination from "../../admin/shared/components/TablePagination";
 import {
   getBarberAppointments,
   getCurrentBarberProfile,
@@ -114,9 +115,12 @@ export default function BarberAppointmentsPage() {
 
   const statusOptions = [
     { value: "all", label: "Todas las citas" },
-    { value: "Programada", label: "Programadas / Pendientes" },
+    { value: "Programada", label: "Programadas" },
+    { value: "Confirmada", label: "Confirmadas (WhatsApp)" },
+    { value: "Reprogramada", label: "Reprogramadas" },
     { value: "Completada", label: "Completadas" },
-    { value: "Cancelada", label: "Canceladas" }
+    { value: "Cancelada", label: "Canceladas (Barbería)" },
+    { value: "Cancelada por Cliente", label: "Canceladas por Cliente" }
   ];
 
   // Filtrado
@@ -136,14 +140,35 @@ export default function BarberAppointmentsPage() {
     return matchesSearch && matchesStatus;
   });
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredAppointments.length, statusFilter, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredAppointments.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedAppointments = useMemo(() => {
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredAppointments.slice(start, start + itemsPerPage);
+  }, [filteredAppointments, validPage, itemsPerPage]);
+
   const getStatusBadge = (estado) => {
     switch (estado) {
       case "Programada":
         return "bg-[#DFB755]/15 text-[#DFB755] border-[#DFB755]/30";
+      case "Confirmada":
+        return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+      case "Reprogramada":
+        return "bg-amber-500/15 text-amber-500 border-amber-500/30";
       case "Completada":
         return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
       case "Cancelada":
         return "bg-destructive/15 text-destructive border-destructive/30";
+      case "Cancelada por Cliente":
+        return "bg-orange-500/15 text-orange-400 border-orange-500/30 line-through";
       default:
         return "bg-muted text-muted-foreground border-border";
     }
@@ -299,7 +324,7 @@ export default function BarberAppointmentsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 text-xs sm:text-sm">
-                {filteredAppointments.map((apt) => (
+                {paginatedAppointments.map((apt) => (
                   <tr key={apt.id_cita} className="hover:bg-accent/40 transition-colors">
                     {/* Cita */}
                     <td className="py-4 px-4 sm:px-6 font-black text-foreground font-mono">
@@ -387,6 +412,20 @@ export default function BarberAppointmentsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {filteredAppointments.length > 0 && (
+          <div className="p-3 sm:p-4 border-t border-border/60">
+            <TablePagination
+              currentPage={validPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              totalItems={filteredAppointments.length}
+              currentItemsCount={paginatedAppointments.length}
+              itemsPerPage={itemsPerPage}
+              entityName="citas"
+            />
           </div>
         )}
       </div>

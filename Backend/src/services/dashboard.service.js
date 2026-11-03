@@ -2,8 +2,8 @@ import { DashboardRepository } from "../models/dashboard.model.js";
 import { BarbersRepository } from "../models/barbers.model.js";
 
 export class DashboardService {
-  static async getAdminStats() {
-    return await DashboardRepository.getAdminMetrics();
+  static async getAdminStats(filters = {}) {
+    return await DashboardRepository.getAdminMetrics(filters);
   }
 
   static async getBarberStats(userId) {

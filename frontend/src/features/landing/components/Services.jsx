@@ -1,236 +1,314 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { Link } from "react-router";
-import { Scissors, Clock, Check, ChevronRight, Crown } from "lucide-react";
+import { useState, useMemo, useRef } from "react";
+import { ArrowUpRight, Clock, Layers } from "lucide-react";
+import {
+  motion,
+  useScroll,
+  useMotionValueEvent,
+  useReducedMotion
+} from "motion/react";
+import { formatCOP, useSmartBookingNavigate } from "../services/landingPublicService.js";
 
-const CATEGORIES = [
-  { id: "all", label: "TODOS" },
-  { id: "hair", label: "CORTE DE CABELLO" },
-  { id: "beard", label: "BARBA Y AFEITADO" },
-  { id: "vip", label: "COMBOS & VIP" },
-];
+export default function Services({ services = [], packages = [] }) {
+  const shouldReduceMotion = useReducedMotion();
+  const { goToBooking } = useSmartBookingNavigate();
+  const ledgerRef = useRef(null);
+  const pointerLockUntilRef = useRef(0);
 
-const SERVICES = [
-  {
-    id: 1,
-    category: "hair",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-8 h-8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 3.5l3 3-3 3M16.5 3.5l-3 3 3 3" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 20h18" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v5" />
-      </svg>
-    ),
-    title: "CORTE TRADICIONAL & FADE",
-    price: "$25.000",
-    duration: "40 min",
-    badge: "MÁS POPULAR",
-    desc: "Cortes modernos degradados (Skin Fade, Taper, Low Fade) o clásicos adaptados a tu estilo.",
-    features: ["Asesoramiento de visagismo", "Lavado con shampoo premium", "Peinado con cera mate o pomada"],
-  },
-  {
-    id: 2,
-    category: "beard",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-8 h-8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M12 2C8 2 5 5.5 5 9c0 2.5 1 4.5 3 6l1 5h6l1-5c2-1.5 3-3.5 3-6 0-3.5-3-7-7-7z" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 15h6" />
-      </svg>
-    ),
-    title: "PERFILADO Y RITUAL DE BARBA",
-    price: "$18.000",
-    duration: "30 min",
-    badge: null,
-    desc: "Definición milimétrica con navaja clásica, toalla caliente y aceites esenciales hidratantes.",
-    features: ["Vapor ozonizado y toalla caliente", "Perfilado a navaja descartable", "Bálsamo nutritivo aromático"],
-  },
-  {
-    id: 3,
-    category: "vip",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-8 h-8">
-        <rect x="3" y="6" width="18" height="3" rx="1" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="M8 9V6a4 4 0 0 1 8 0v3" />
-      </svg>
-    ),
-    title: "COMBO COMPLETO VIP TU TURNO",
-    price: "$38.000",
-    duration: "65 min",
-    badge: "EXPERIENCIA TOTAL",
-    desc: "La experiencia definitiva: Corte de autor + Arreglo de barba completo + Masaje capilar.",
-    features: ["Corte personalizado completo", "Ritual de barba con toalla caliente", "Bebida de cortesía + Exfoliación"],
-  },
-  {
-    id: 4,
-    category: "hair",
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="w-8 h-8">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 0 1-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 0 1 4.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15M14.25 3.104c.251.023.501.05.75.082M19.8 15a2.25 2.25 0 0 1 0 3.182M4.2 15a2.25 2.25 0 0 0 0 3.182" />
-      </svg>
-    ),
-    title: "TRATAMIENTO CAPILAR & MASCARILLA",
-    price: "$22.000",
-    duration: "35 min",
-    badge: null,
-    desc: "Recuperación intensiva, hidratación profunda y limpieza de impurezas con carbón activado.",
-    features: ["Exfoliación suave de cuero cabelludo", "Mascarilla hidratante profunda", "Masaje estimulante relajante"],
-  },
-];
+  const categories = useMemo(() => {
+    const unique = Array.from(
+      new Set(services.map((s) => s.categoria).filter(Boolean))
+    );
+    const base = ["Todos", ...unique];
+    if (packages.length > 0) base.push("Paquetes");
+    return base;
+  }, [services, packages]);
 
-export default function Services() {
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeCategory, setActiveCategory] = useState("Todos");
+  const [focusedIndex, setFocusedIndex] = useState(0);
 
-  const filteredServices =
-    activeTab === "all"
-      ? SERVICES
-      : SERVICES.filter((service) => service.category === activeTab);
+  const visibleItems = useMemo(() => {
+    if (activeCategory === "Paquetes") {
+      return packages.map((pkg, idx) => ({
+        isPackage: true,
+        id: pkg.id_paquete,
+        nombre: pkg.nombre,
+        categoria: `Ahorra ${pkg.descuento_porcentaje}%`,
+        precio: pkg.precio_final || pkg.precio_base,
+        precioOriginal: pkg.precio_base,
+        duracion_minutos:
+          (pkg.servicios || []).reduce(
+            (acc, s) => acc + Number(s.duracion_minutos || 30),
+            0
+          ) || 60,
+        descripcion:
+          (pkg.servicios || []).map((s) => s.nombre).join(" + ") ||
+          "Combinación exclusiva de servicios de autor con tarifa preferencial.",
+        imagen_url:
+          services[idx % Math.max(services.length, 1)]?.imagen_url ||
+          "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1000&q=85"
+      }));
+    }
+
+    const filtered =
+      activeCategory === "Todos"
+        ? services
+        : services.filter((s) => s.categoria === activeCategory);
+
+    return filtered.map((s) => ({
+      isPackage: false,
+      id: s.id_servicio,
+      nombre: s.nombre,
+      categoria: s.categoria,
+      precio: s.precio,
+      duracion_minutos: s.duracion_minutos,
+      descripcion: s.descripcion,
+      imagen_url: s.imagen_url
+    }));
+  }, [activeCategory, services, packages]);
+
+  // Progressive scroll spotlight across the service rows
+  const { scrollYProgress } = useScroll({
+    target: ledgerRef,
+    offset: ["start 68%", "end 38%"]
+  });
+
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    if (shouldReduceMotion || visibleItems.length <= 1) return;
+    if (Date.now() < pointerLockUntilRef.current) return;
+    const clamped = Math.max(0, Math.min(0.999, latest));
+    const nextIdx = Math.floor(clamped * visibleItems.length);
+    setFocusedIndex((prev) => (prev === nextIdx ? prev : nextIdx));
+  });
+
+  const handleManualFocus = (idx) => {
+    pointerLockUntilRef.current = Date.now() + 900;
+    setFocusedIndex(idx);
+  };
+
+  const safeIndex = Math.min(focusedIndex, Math.max(visibleItems.length - 1, 0));
+  const activePreview = visibleItems[safeIndex] || visibleItems[0] || null;
 
   return (
-    <section id="servicios" className="py-24 bg-[#0A0A0A] relative overflow-hidden">
-      {/* Background ambient lighting */}
-      <div className="ambient-glow-gold w-[450px] h-[450px] top-1/3 -left-32 opacity-25" />
-      <div className="ambient-glow-gold w-[500px] h-[500px] bottom-10 -right-32 opacity-20" />
-
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
+    <section id="servicios" className="relative py-24 sm:py-32 bg-[#09090B]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        {/* Chapter Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 pb-12 hairline-b">
           <div>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-[2px] bg-[#C9A24A]" />
-              <span className="text-[#C9A24A] text-xs font-bold tracking-[0.25em] uppercase">
-                CATÁLOGO DE SERVICIOS
-              </span>
+            <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+              01 / Carta Sartorial
             </div>
-            <h2 className="text-white text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Estilo, precisión y <span className="text-gold-gradient">excelencia</span>
+            <h2 className="font-editorial-serif text-4xl sm:text-5xl lg:text-6xl font-semibold text-[#F5F2EB] leading-[1.02]">
+              Rituales de corte{" "}
+              <span className="italic font-medium text-[#DFBC6A]">&amp; navaja.</span>
             </h2>
           </div>
 
-          {/* Category Filter Tabs */}
-          <div className="flex flex-wrap gap-2 p-1.5 bg-[#141414] rounded-xl border border-white/5">
-            {CATEGORIES.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative px-4 py-2 text-xs font-bold tracking-wider rounded-lg transition-all duration-300 ${activeTab === tab.id
-                  ? "text-[#0D0D0D] font-extrabold shadow-md"
-                  : "text-[#8E8E93] hover:text-white hover:bg-white/5"
-                  }`}
-              >
-                {activeTab === tab.id && (
-                  <motion.div
-                    layoutId="service-tab-pill"
-                    className="absolute inset-0 bg-[#C9A24A] rounded-lg"
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            ))}
-          </div>
+          <p className="text-sm sm:text-base text-[#A19B90] max-w-md leading-relaxed">
+            Al desplazarte por la carta, cada ritual cobra foco en la placa lateral con su tarifa
+            y tiempo exacto sincronizados con nuestra agenda.
+          </p>
         </div>
 
-        {/* Services Grid */}
-        <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <AnimatePresence mode="popLayout">
-            {filteredServices.map((s) => (
-              <motion.div
-                key={s.id}
-                layout
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                transition={{ duration: 0.4, ease: "easeOut" }}
-                whileHover={{ y: -8 }}
-                className="group relative bg-[#131313] hover:bg-[#181818] border border-white/10 hover:border-[#C9A24A]/60 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.5)] hover:shadow-[0_20px_40px_rgba(201,162,74,0.18)]"
+        {/* Category Filter Strip */}
+        <div
+          role="tablist"
+          aria-label="Categorías de servicios"
+          className="flex items-center gap-2 overflow-x-auto py-6 no-scrollbar"
+        >
+          {categories.map((cat) => {
+            const isSelected = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                role="tab"
+                aria-selected={isSelected}
+                type="button"
+                onClick={() => {
+                  setActiveCategory(cat);
+                  setFocusedIndex(0);
+                }}
+                className={`px-4 py-2 rounded-full text-xs font-medium tracking-[0.12em] uppercase whitespace-nowrap transition-all cursor-pointer ${
+                  isSelected
+                    ? "bg-[#F5F2EB] text-[#09090B] font-semibold"
+                    : "border border-[#F5F2EB]/12 text-[#A19B90] hover:border-[#C9A24A]/60 hover:text-[#F5F2EB]"
+                }`}
               >
-                {/* Gold Top Light Bar */}
-                <div className="absolute top-0 left-6 right-6 h-[2px] bg-gradient-to-r from-transparent via-[#C9A24A] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                {cat}
+              </button>
+            );
+          })}
+        </div>
 
-                <div>
-                  {/* Top row: Icon & Badge / Duration */}
-                  <div className="flex items-center justify-between mb-5">
-                    <div className="w-14 h-14 rounded-xl bg-[#C9A24A]/10 border border-[#C9A24A]/30 flex items-center justify-center text-[#C9A24A] group-hover:bg-[#C9A24A] group-hover:text-black group-hover:scale-110 transition-all duration-300">
-                      {s.icon}
-                    </div>
+        {/* Asymmetric Split: Sticky Live Preview Plate + Progressive Scroll-Focused Menu Ledger */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 pt-4 items-start">
+          {/* Left Sticky Plate */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28">
+            {activePreview && (
+              <div className="rounded-2xl overflow-hidden border border-[#F5F2EB]/12 bg-[#111114]">
+                <div className="relative aspect-[4/4.3] overflow-hidden bg-[#0D0D10]">
+                  {visibleItems.map((srvItem, imgIdx) => {
+                    const isCurrentImg = imgIdx === safeIndex;
+                    return (
+                      <img
+                        key={`${srvItem.isPackage ? "pkg" : "srv"}-${srvItem.id}`}
+                        src={srvItem.imagen_url}
+                        alt={srvItem.nombre}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src =
+                            "https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=1000&q=85";
+                        }}
+                        className={`absolute inset-0 w-full h-full object-cover transition-all duration-500 ease-out ${
+                          isCurrentImg
+                            ? "opacity-100 scale-100 z-[1]"
+                            : "opacity-0 scale-105 z-0 pointer-events-none"
+                        }`}
+                      />
+                    );
+                  })}
+                  <div className="absolute inset-0 z-[2] bg-gradient-to-t from-[#111114] via-[#111114]/20 to-transparent pointer-events-none" />
 
-                    <div className="flex flex-col items-end gap-1">
-                      {s.badge && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#C9A24A]/20 border border-[#C9A24A]/50 text-[#C9A24A] text-[0.62rem] font-black tracking-widest uppercase">
-                          {s.badge}
-                        </span>
-                      )}
-                      <div className="flex items-center gap-1 text-[0.72rem] text-[#8E8E93] font-medium">
-                        <Clock className="w-3.5 h-3.5 text-[#C9A24A]" />
-                        <span>{s.duration}</span>
-                      </div>
-                    </div>
+                  <div className="absolute top-4 left-4 right-4 z-[3] flex items-center justify-between gap-2">
+                    <span className="px-3 py-1 rounded-full bg-[#09090B]/80 backdrop-blur-md border border-[#F5F2EB]/15 font-editorial-mono text-[0.64rem] uppercase tracking-[0.16em] text-[#DFBC6A]">
+                      {String(safeIndex + 1).padStart(2, "0")} · {activePreview.categoria}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#09090B]/80 backdrop-blur-md border border-[#F5F2EB]/15 font-editorial-mono text-[0.64rem] text-[#F5F2EB]">
+                      <Clock className="w-3 h-3 text-[#C9A24A]" />
+                      {activePreview.duracion_minutos} min
+                    </span>
                   </div>
-
-                  {/* Title & Price */}
-                  <h3 className="text-white text-base font-bold tracking-wider mb-2 group-hover:text-[#D4AF37] transition-colors">
-                    {s.title}
-                  </h3>
-
-                  <div className="text-xl font-extrabold text-[#C9A24A] mb-3">
-                    {s.price}
-                  </div>
-
-                  <p className="text-[#999999] text-xs leading-relaxed mb-6">
-                    {s.desc}
-                  </p>
-
-                  {/* Features checklist */}
-                  <ul className="space-y-2 mb-6 border-t border-white/5 pt-4">
-                    {s.features.map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-[0.75rem] text-[#B5B5B5]">
-                        <Check className="w-3.5 h-3.5 text-[#C9A24A] flex-shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
 
-                {/* Direct Action Button */}
-                <Link
-                  to="/login"
-                  className="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-[#C9A24A] text-white hover:text-black border border-white/10 hover:border-[#C9A24A] font-bold text-xs tracking-wider flex items-center justify-center gap-2 transition-all duration-300 group-hover:shadow-[0_0_20px_rgba(201,162,74,0.3)]"
-                >
-                  <span>AGENDAR ESTE SERVICIO</span>
-                  <ChevronRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
-                </Link>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
-
-        {/* Bottom Banner */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="mt-14 p-6 rounded-2xl bg-gradient-to-r from-[#181818] via-[#1F1B12] to-[#181818] border border-[#C9A24A]/30 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-[0_15px_35px_rgba(0,0,0,0.6)]"
-        >
-          <div className="flex items-center gap-4 text-center sm:text-left">
-            <div className="w-12 h-12 rounded-xl bg-[#C9A24A]/20 border border-[#C9A24A] flex items-center justify-center flex-shrink-0">
-              <Crown className="w-6 h-6 text-[#C9A24A]" />
-            </div>
-            <div>
-              <h4 className="text-white font-bold text-base">¿Tienes un evento especial o requerimiento personalizado?</h4>
-              <p className="text-[#8E8E93] text-xs mt-0.5">Ofrecemos paquetes para novios, eventos empresariales y atención personalizada.</p>
-            </div>
+                <div className="p-6">
+                  <div className="flex items-baseline justify-between gap-4 mb-2">
+                    <h3 className="font-editorial-serif text-2xl sm:text-3xl font-semibold text-[#F5F2EB]">
+                      {activePreview.nombre}
+                    </h3>
+                    <span className="font-editorial-mono text-lg font-semibold text-[#C9A24A] shrink-0">
+                      {formatCOP(activePreview.precio)}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#A19B90] leading-relaxed mb-5">
+                    {activePreview.descripcion}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      goToBooking(
+                        activePreview.isPackage
+                          ? { paqueteId: activePreview.id }
+                          : { servicioId: activePreview.id }
+                      )
+                    }
+                    className="w-full py-3 px-4 rounded-xl bg-[#C9A24A] hover:bg-[#DFBC6A] text-[#09090B] text-xs font-bold uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Reservar {activePreview.nombre}</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
-          <Link
-            to="/login"
-            className="flex-shrink-0 px-6 py-3 rounded-lg bg-[#C9A24A] text-[#0D0D0D] font-bold text-xs tracking-wider hover:bg-[#E0B85C] transition-colors shadow-[0_0_20px_rgba(201,162,74,0.3)]"
+          {/* Right Progressive Scroll-Spotlight Menu Ledger */}
+          <div
+            ref={ledgerRef}
+            className="lg:col-span-7 relative pl-5 sm:pl-7 divide-y divide-[#F5F2EB]/10 border-t border-b border-[#F5F2EB]/10"
           >
-            CONSULTAR SERVICIOS VIP
-          </Link>
-        </motion.div>
+            {/* Architectural Vertical Rail */}
+            <div
+              aria-hidden="true"
+              className="absolute left-0 top-0 bottom-0 w-[1px] bg-[#F5F2EB]/12"
+            />
+
+            {visibleItems.map((item, idx) => {
+              const isFocused = safeIndex === idx;
+              return (
+                <div
+                  key={`${item.isPackage ? "pkg" : "srv"}-${item.id}`}
+                  onMouseEnter={() => handleManualFocus(idx)}
+                  onFocus={() => handleManualFocus(idx)}
+                  onClick={() => handleManualFocus(idx)}
+                  className={`relative group py-8 sm:py-9 px-3 sm:px-5 transition-all duration-500 ${
+                    isFocused
+                      ? "opacity-100 bg-[#F5F2EB]/[0.03]"
+                      : "opacity-35 hover:opacity-80"
+                  }`}
+                >
+                  {/* Sliding Active Brass Focus Indicator on the Left Rail */}
+                  {isFocused && (
+                    <motion.span
+                      layoutId="services-progressive-rail"
+                      transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                      className="absolute -left-5 sm:-left-7 top-0 bottom-0 w-[2px] bg-[#C9A24A]"
+                    />
+                  )}
+
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-4">
+                    <div className="flex items-baseline gap-3.5 min-w-0">
+                      <span
+                        className={`font-editorial-mono text-xs transition-colors ${
+                          isFocused ? "text-[#C9A24A]" : "text-[#6E6960]"
+                        }`}
+                      >
+                        {String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <h3
+                        className={`font-editorial-serif text-2xl sm:text-[1.85rem] font-semibold transition-colors truncate ${
+                          isFocused ? "text-[#F5F2EB]" : "text-[#D6D1C7]"
+                        }`}
+                      >
+                        {item.nombre}
+                      </h3>
+                      {item.isPackage && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#C9A24A]/15 text-[#DFBC6A] font-editorial-mono text-[0.62rem] uppercase">
+                          <Layers className="w-3 h-3" />
+                          Pack
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="hidden sm:block flex-1 border-b border-dashed border-[#F5F2EB]/12 mx-2" />
+
+                    <div className="flex items-baseline gap-3 pl-7 sm:pl-0 shrink-0">
+                      <span className="font-editorial-mono text-xs text-[#A19B90]">
+                        {item.duracion_minutos} min
+                      </span>
+                      {item.precioOriginal > item.precio && (
+                        <span className="font-editorial-mono text-xs text-[#6E6960] line-through">
+                          {formatCOP(item.precioOriginal)}
+                        </span>
+                      )}
+                      <span className="font-editorial-mono text-base sm:text-lg font-semibold text-[#F5F2EB]">
+                        {formatCOP(item.precio)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pl-7 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs sm:text-sm text-[#A19B90] leading-relaxed max-w-lg">
+                      {item.descripcion}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        goToBooking(
+                          item.isPackage ? { paqueteId: item.id } : { servicioId: item.id }
+                        );
+                      }}
+                      className="self-start sm:self-center shrink-0 inline-flex items-center gap-1.5 font-editorial-mono text-[0.68rem] uppercase tracking-[0.16em] text-[#C9A24A] hover:text-[#DFBC6A] transition-colors cursor-pointer"
+                    >
+                      <span>Reservar</span>
+                      <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </section>
   );

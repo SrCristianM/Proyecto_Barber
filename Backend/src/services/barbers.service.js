@@ -74,6 +74,12 @@ export class BarbersService {
     if (!barber) {
       throw ApiError.notFound("Barbero no encontrado");
     }
+    const hasSchedules = await BarbersRepository.hasSchedules(id);
+    if (hasSchedules) {
+      throw ApiError.badRequest(
+        "No es posible eliminar el barbero porque tiene horarios de atención asociados. Solo puedes inactivarlo, o eliminar primero todos sus horarios registrados."
+      );
+    }
     await BarbersRepository.delete(id);
     return true;
   }

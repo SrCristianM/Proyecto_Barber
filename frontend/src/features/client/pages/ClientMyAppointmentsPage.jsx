@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import SearchableSelect from "../../admin/shared/components/SearchableSelect";
+import { useSearchHighlight } from "../../admin/shared/hooks/useSearchHighlight";
 import {
   Calendar,
   Clock,
@@ -32,6 +33,7 @@ import {
   createWhatsAppShareUrl
 } from "../utils/calendarUtils";
 import Modal from "../../admin/shared/components/Modal";
+import TablePagination from "../../admin/shared/components/TablePagination";
 import { useDataSync, SYNC_ENTITIES } from "../../../shared/services/dataSyncService";
 import { getLocalDateString, addDays, parseLocalDate, formatDateDisplay } from "../../../shared/utils/dateUtils";
 import { motion, AnimatePresence } from "motion/react";
@@ -73,13 +75,13 @@ export default function ClientMyAppointmentsPage() {
   // Separar en próximas e historial
   const upcomingAppointments = useMemo(() => {
     return appointments
-      .filter((a) => (a.estado === "Programada" || a.estado === "Reprogramada") && a.fecha >= todayStr)
+      .filter((a) => ["Programada", "Confirmada", "Reprogramada", "En Proceso"].includes(a.estado) && a.fecha >= todayStr)
       .sort((a, b) => new Date(`${a.fecha} ${a.hora}`) - new Date(`${b.fecha} ${b.hora}`));
   }, [appointments, todayStr]);
 
   const historyAppointments = useMemo(() => {
     return appointments
-      .filter((a) => a.estado === "Completada" || a.estado === "Cancelada" || a.fecha < todayStr)
+      .filter((a) => ["Completada", "Cancelada", "Cancelada por Cliente"].includes(a.estado) || a.fecha < todayStr)
       .sort((a, b) => new Date(`${b.fecha} ${b.hora}`) - new Date(`${a.fecha} ${a.hora}`));
   }, [appointments, todayStr]);
 
@@ -95,6 +97,46 @@ export default function ClientMyAppointmentsPage() {
       );
     });
   }, [historyAppointments, searchTerm]);
+
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyItemsPerPage = 8;
+
+  const [searchParams] = useSearchParams();
+  useSearchHighlight();
+
+  useEffect(() => {
+    const rawTarget = searchParams.get("highlightId") || searchParams.get("highlight") || searchParams.get("citaId");
+    if (!rawTarget || appointments.length === 0) return;
+
+    const numMatch = String(rawTarget).match(/\d+/);
+    const targetId = numMatch ? numMatch[0] : String(rawTarget).trim();
+
+    const targetApt = appointments.find((a) => String(a.id_cita) === String(targetId));
+    if (targetApt) {
+      const isPastOrClosed = targetApt.estado === "Completada" || targetApt.estado === "Cancelada" || targetApt.fecha < todayStr;
+      if (isPastOrClosed) {
+        setActiveTab("history");
+        const histIndex = historyAppointments.findIndex((a) => String(a.id_cita) === String(targetId));
+        if (histIndex !== -1) {
+          setHistoryPage(Math.floor(histIndex / historyItemsPerPage) + 1);
+        }
+      } else {
+        setActiveTab("upcoming");
+      }
+    }
+  }, [searchParams, appointments, todayStr, historyAppointments]);
+
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [filteredHistory.length, searchTerm]);
+
+  const totalHistoryPages = Math.max(1, Math.ceil((filteredHistory.length || 0) / historyItemsPerPage));
+  const validHistoryPage = Math.min(Math.max(1, historyPage), totalHistoryPages);
+
+  const paginatedHistory = useMemo(() => {
+    const start = (validHistoryPage - 1) * historyItemsPerPage;
+    return filteredHistory.slice(start, start + historyItemsPerPage);
+  }, [filteredHistory, validHistoryPage, historyItemsPerPage]);
 
   // Cita próxima más cercana y cuenta regresiva
   const nearestApt = upcomingAppointments[0] || null;
@@ -190,12 +232,16 @@ export default function ClientMyAppointmentsPage() {
     switch (status) {
       case "Programada":
         return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
+      case "Confirmada":
+        return "bg-emerald-600/20 text-emerald-500 dark:text-emerald-400 border-emerald-500/40 font-bold";
       case "Reprogramada":
         return "bg-blue-500/15 text-blue-500 border-blue-500/30";
       case "Completada":
         return "bg-[#DFB755]/15 text-[#DDAE41] dark:text-[#E8C466] border-[#DFB755]/30";
       case "Cancelada":
         return "bg-destructive/15 text-destructive border-destructive/30";
+      case "Cancelada por Cliente":
+        return "bg-orange-500/15 text-orange-400 border-orange-500/30 line-through";
       default:
         return "bg-muted text-muted-foreground border-border";
     }
@@ -325,6 +371,9 @@ export default function ClientMyAppointmentsPage() {
               {upcomingAppointments.map((apt) => (
                 <div
                   key={apt.id_cita}
+                  id={`card-app-${apt.id_cita}`}
+                  data-highlight-id={`app-${apt.id_cita}`}
+                  data-appointment-id={apt.id_cita}
                   className="rounded-3xl bg-card border border-border hover:border-[#DFB755]/50 p-6 shadow-sm hover:shadow-md transition-all space-y-4 flex flex-col justify-between"
                 >
                   <div className="space-y-4">
@@ -500,8 +549,14 @@ export default function ClientMyAppointmentsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredHistory.map((apt) => (
-                      <tr key={apt.id_cita} className="hover:bg-accent/30 transition-colors">
+                    {paginatedHistory.map((apt) => (
+                      <tr
+                        key={apt.id_cita}
+                        id={`row-app-${apt.id_cita}`}
+                        data-highlight-id={`app-${apt.id_cita}`}
+                        data-appointment-id={apt.id_cita}
+                        className="hover:bg-accent/30 transition-colors"
+                      >
                         <td className="py-3.5 px-4 font-mono font-bold text-muted-foreground">
                           #{apt.id_cita}
                         </td>
@@ -561,6 +616,18 @@ export default function ClientMyAppointmentsPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="p-3 sm:p-4 border-t border-border">
+                <TablePagination
+                  currentPage={validHistoryPage}
+                  totalPages={totalHistoryPages}
+                  onPageChange={setHistoryPage}
+                  totalItems={filteredHistory.length}
+                  currentItemsCount={paginatedHistory.length}
+                  itemsPerPage={historyItemsPerPage}
+                  entityName="citas del historial"
+                />
               </div>
             </div>
           ) : (

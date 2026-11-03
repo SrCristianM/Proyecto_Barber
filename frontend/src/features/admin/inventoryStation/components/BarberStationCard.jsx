@@ -209,33 +209,33 @@ export default function BarberStationCard({
         {/* ==========================================
             RESUMEN RÁPIDO DE INDICADORES DEL PUESTO
             ========================================== */}
-        <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-muted/40 dark:bg-neutral-900/40 border border-border/60 text-center">
-          <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/25">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-2.5 rounded-2xl bg-muted/40 dark:bg-neutral-900/40 border border-border/60 text-center">
+          <div className="flex sm:flex-col items-center justify-between sm:justify-center px-3 py-2 sm:p-2 rounded-xl bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/25 min-w-0">
             <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10B981]" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_#10B981] shrink-0" />
               <span>{countVerde} Llenos</span>
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+            <span className="text-[10px] text-muted-foreground sm:mt-0.5 font-medium">
               {unitsVerde} {unitsVerde === 1 ? "ud física" : "uds físicas"} en puesto
             </span>
           </div>
 
-          <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/25">
+          <div className="flex sm:flex-col items-center justify-between sm:justify-center px-3 py-2 sm:p-2 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/25 min-w-0">
             <div className="text-xs font-black text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#F59E0B]" />
+              <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_#F59E0B] shrink-0" />
               <span>{countAmarillo} Por agotarse</span>
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+            <span className="text-[10px] text-muted-foreground sm:mt-0.5 font-medium">
               {unitsAmarillo} {unitsAmarillo === 1 ? "ud física" : "uds físicas"} por reponer
             </span>
           </div>
 
-          <div className="flex flex-col items-center justify-center p-2 rounded-xl bg-rose-500/10 dark:bg-rose-500/20 border border-rose-500/25">
+          <div className="flex sm:flex-col items-center justify-between sm:justify-center px-3 py-2 sm:p-2 rounded-xl bg-rose-500/10 dark:bg-rose-500/20 border border-rose-500/25 min-w-0">
             <div className="text-xs font-black text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_#F43F5E]" />
+              <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_#F43F5E] shrink-0" />
               <span>{countRojo} Agotados</span>
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5 font-medium">
+            <span className="text-[10px] text-muted-foreground sm:mt-0.5 font-medium">
               {unitsRojo} {unitsRojo === 1 ? "ud" : "uds"} restantes
             </span>
           </div>
@@ -393,13 +393,15 @@ export default function BarberStationCard({
                           return (
                             <div
                               key={id}
+                              id={`card-station-${id}`}
+                              data-highlight-id={`station-${id}`}
                               className="p-2.5 sm:px-3 sm:py-2.5 hover:bg-muted/30 transition-colors space-y-1.5"
                             >
                               {/* Fila 1: Estado + Título del Insumo + Categoría + Semáforo + Acciones */}
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2 min-w-0 flex-1">
                                   <span className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`} />
-                                  <h4 className="text-xs font-bold text-foreground truncate max-w-[190px] sm:max-w-[280px]" title={item.insumo_nombre}>
+                                  <h4 className="text-xs font-bold text-foreground truncate max-w-[200px] sm:max-w-[280px]" title={item.insumo_nombre}>
                                     {item.insumo_nombre}
                                   </h4>
                                   <span className="hidden sm:inline-block text-[9.5px] px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground font-semibold shrink-0">
@@ -408,7 +410,7 @@ export default function BarberStationCard({
                                 </div>
 
                                 {/* Acciones y Semáforo */}
-                                <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black border ${badgeStyle}`}>
                                     <span className={`w-1.5 h-1.5 rounded-full ${dotClass}`} />
                                     <span>{item.estado_semaforo}</span>
@@ -473,7 +475,7 @@ export default function BarberStationCard({
                                 </div>
 
                                 {/* Stock de almacén con cápsula líquida */}
-                                <div className="flex items-center gap-2 ml-auto min-w-[130px] max-w-[200px]">
+                                <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto sm:min-w-[130px] sm:max-w-[200px]">
                                   <span className="text-[10px] text-muted-foreground font-medium shrink-0">Almacén:</span>
                                   <span className={`font-mono font-bold text-[10.5px] shrink-0 ${hasStock ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                                     {bodegaStock} uds

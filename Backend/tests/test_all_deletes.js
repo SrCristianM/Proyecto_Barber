@@ -70,9 +70,7 @@ async function run() {
       }
 
       const resData = createRes.data?.data;
-      const id = Array.isArray(resData)
-        ? (resData[0]?.id_horario || resData[0]?.id)
-        : (resData?.id || resData?.[Object.keys(resData || {})[0]]);
+      const id = resData?.id_cita || (Array.isArray(resData) ? (resData[0]?.id_horario || resData[0]?.id) : (resData?.id || resData?.[Object.keys(resData || {})[0]]));
       const delPath = deletePathFn(id);
 
       const deleteRes = await request({
@@ -203,8 +201,8 @@ async function run() {
     "Schedules",
     "/api/schedules",
     {
-      id_barbero: 1,
-      dias_semana: ["Lunes"],
+      id_barbero: 2,
+      dias_semana: ["Viernes"],
       hora_inicio: "08:00",
       hora_fin: "12:00"
     },
@@ -212,20 +210,19 @@ async function run() {
   );
 
   // 10. Appointments cancel/delete
-  console.log("Probando Cita DELETE /api/appointments/1...");
-  const appDel = await request({
-    hostname: "127.0.0.1",
-    port: 3001,
-    path: "/api/appointments/1",
-    method: "DELETE",
-    headers: authHeaders
-  });
-  results.push({
-    module: "Appointments",
-    success: appDel.status >= 200 && appDel.status < 300,
-    endpoint: "/api/appointments/1",
-    status: appDel.status
-  });
+  await testCreateAndDelete(
+    "Appointments",
+    "/api/appointments",
+    {
+      id_cliente: 1,
+      id_barbero: 1,
+      id_servicio: 1,
+      fecha: "2029-11-20",
+      hora: "11:00",
+      notas: "Cita para test de borrado"
+    },
+    (id) => `/api/appointments/${id}`
+  );
 
   console.log("\n--- RESULTADOS AUDITORÍA DELETE ---");
   let allOk = true;

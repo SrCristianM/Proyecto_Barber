@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import {
   Bell,
@@ -107,6 +108,20 @@ export default function AllNotificationsModal({
     return groups;
   }, [filteredNotifications]);
 
+  // Bloquear scroll del fondo y soportar tecla Escape para cerrar
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onClose]);
+
   const handleNavigateToModule = (route) => {
     if (route) {
       onClose();
@@ -114,14 +129,14 @@ export default function AllNotificationsModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+  const modalContent = (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-hidden">
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
@@ -131,10 +146,10 @@ export default function AllNotificationsModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 15 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
-        className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col z-10 overflow-hidden"
+        className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-4xl h-[90vh] max-h-[850px] flex flex-col z-10 overflow-hidden my-auto"
       >
         {/* Modal Header */}
-        <div className="p-4 sm:p-6 border-b border-border bg-card/80 backdrop-blur-md flex items-center justify-between gap-4">
+        <div className="p-4 sm:px-6 sm:py-5 border-b border-border bg-card flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
               <Bell className="h-5 w-5" />
@@ -178,7 +193,7 @@ export default function AllNotificationsModal({
         </div>
 
         {/* Search & Categories Toolbar */}
-        <div className="p-4 sm:px-6 border-b border-border bg-secondary/20 space-y-3">
+        <div className="p-3.5 sm:px-6 sm:py-4 border-b border-border bg-secondary/20 space-y-3 shrink-0">
           {/* Buscador */}
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -297,7 +312,7 @@ export default function AllNotificationsModal({
         </div>
 
         {/* Notifications List Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 min-h-0">
           {filteredNotifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <div className="w-16 h-16 rounded-2xl bg-secondary/50 border border-border flex items-center justify-center text-muted-foreground mb-3">
@@ -398,7 +413,7 @@ export default function AllNotificationsModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 sm:px-6 border-t border-border bg-secondary/30 flex items-center justify-between flex-wrap gap-3">
+        <div className="p-3.5 sm:px-6 sm:py-4 border-t border-border bg-secondary/30 flex items-center justify-between flex-wrap gap-3 shrink-0">
           <div className="text-xs text-muted-foreground">
             Mostrando <span className="font-semibold text-foreground">{filteredNotifications.length}</span> de{" "}
             <span className="font-semibold text-foreground">{notifications.length}</span> notificaciones
@@ -426,6 +441,8 @@ export default function AllNotificationsModal({
       </motion.div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 }
 
 function NotificationItem({ notif, onMarkAsRead, onMarkAsUnread, onDelete, onNavigate }) {

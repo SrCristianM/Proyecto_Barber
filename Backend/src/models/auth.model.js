@@ -171,11 +171,11 @@ export class AuthRepository {
       ]);
       const userId = result.insertId;
 
-      // Si es rol 4 (Cliente), asegurar creación de fila cliente con nivel mínimo 'Nuevo'
+      // Si es rol 4 (Cliente), asegurar creación de fila cliente con nivel mínimo 'Nuevo' y WhatsApp desactivado por defecto
       if ((userData.id_rol || 4) === 4) {
         await executeQuery(
-          "INSERT INTO cliente (id_usuario, nivel_fidelidad, direccion, estado) VALUES (?, 'Nuevo', ?, 1)",
-          [userId, userData.direccion || null]
+          "INSERT INTO cliente (id_usuario, nivel_fidelidad, direccion, estado, autoriza_whatsapp) VALUES (?, 'Nuevo', ?, 1, ?)",
+          [userId, userData.direccion || null, userData.autoriza_whatsapp ? 1 : 0]
         );
       }
 
@@ -211,6 +211,7 @@ export class AuthRepository {
         nivel_fidelidad: "Nuevo",
         direccion: userData.direccion || "",
         imagen_url: cleanImg,
+        autoriza_whatsapp: userData.autoriza_whatsapp ? 1 : 0,
         estado: 1
       });
     }

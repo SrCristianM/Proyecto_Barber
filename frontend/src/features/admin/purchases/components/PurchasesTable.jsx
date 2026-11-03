@@ -1,10 +1,12 @@
+import { useState, useEffect, useMemo } from "react";
 import { ShoppingBag, Eye, Edit, Trash2, Ban, FileDown } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 import { downloadPurchaseInvoicePDF } from "../../../../shared/utils/pdfInvoiceGenerator";
 import { getSupplierObject as defaultGetSupplierObject, getUserObject as defaultGetUserObject } from "../hooks/usePurchases";
 
 export default function PurchasesTable({
-  purchases,
+  purchases = [],
   totalCount,
   sortField,
   sortDir,
@@ -18,6 +20,22 @@ export default function PurchasesTable({
   onCancel,
   onDelete
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [purchases.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((purchases?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedPurchases = useMemo(() => {
+    if (!purchases) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return purchases.slice(start, start + itemsPerPage);
+  }, [purchases, validPage, itemsPerPage]);
+
   const resolveSupplierObj = getSupplierObject || defaultGetSupplierObject;
   const resolveUserObj = getUserObject || defaultGetUserObject;
   return (
@@ -53,7 +71,7 @@ export default function PurchasesTable({
             </tr>
           </thead>
           <tbody>
-            {purchases.map((purchase) => {
+            {paginatedPurchases.map((purchase) => {
               const isAnulada = purchase.estado === "Anulada";
               const itemsCount = (purchase.detalles || []).reduce((sum, d) => sum + (Number(d.cantidad) || 0), 0);
 
@@ -175,11 +193,15 @@ export default function PurchasesTable({
         </table>
       </div>
 
-      <div className="flex items-center justify-between mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
-        <p>
-          Mostrando {purchases.length} de {totalCount} compras
-        </p>
-      </div>
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={purchases.length}
+        currentItemsCount={paginatedPurchases.length}
+        itemsPerPage={itemsPerPage}
+        entityName="compras"
+      />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { User, Eye, Power, Edit, Trash2, Mail, Shield, Calendar } from "lucide-react";
+import { User, Eye, Power, Edit, Trash2, Mail, Shield, Calendar, Send, Clock } from "lucide-react";
 import TiltCard from "../../shared/components/TiltCard";
 import { availableRoles } from "../hooks/useUsers";
 
@@ -8,10 +8,12 @@ export default function UserCard({
   onToggleStatus,
   onEdit,
   onDelete,
+  onResendInvitation,
   canEdit = true,
   canToggle = true,
   canDelete = true
 }) {
+  const isPending = user.cuenta_activada === 0 || (user.token_invitacion && user.token_invitacion !== null);
   const isActive = user.estado === 1;
   const role = availableRoles.find((r) => r.id_rol === user.id_rol);
   const roleName = role ? role.nombre_rol : "Usuario";
@@ -41,12 +43,23 @@ export default function UserCard({
               </div>
             </div>
 
-            <span
-              className={`px-2.5 py-1 text-[11px] font-bold rounded-full border shrink-0 ${isActive ? "badge-glow-success" : "badge-glow-destructive"
-                }`}
-            >
-              {isActive ? "Activo" : "Inactivo"}
-            </span>
+            {user.eliminado === 1 ? (
+              <span className="px-2.5 py-1 text-[11px] font-bold rounded-full border border-blue-500/30 bg-blue-500/10 text-blue-400 shrink-0">
+                Archivado
+              </span>
+            ) : isPending ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 shrink-0 shadow-[0_0_10px_rgba(245,158,11,0.15)]">
+                <Clock className="h-3 w-3 animate-pulse" />
+                Invitación
+              </span>
+            ) : (
+              <span
+                className={`px-2.5 py-1 text-[11px] font-bold rounded-full border shrink-0 ${isActive ? "badge-glow-success" : "badge-glow-destructive"
+                  }`}
+              >
+                {isActive ? "Activo" : "Inactivo"}
+              </span>
+            )}
           </div>
 
           {/* Datos de Contacto y Registro */}
@@ -79,6 +92,16 @@ export default function UserCard({
 
         {/* Botones de Acción */}
         <div className="flex gap-2 pt-3 border-t border-border/60 mt-2">
+          {isPending && onResendInvitation && (
+            <button
+              type="button"
+              onClick={() => onResendInvitation(user)}
+              className="p-2 text-[#C9A24A] bg-amber-500/10 hover:bg-amber-500/20 rounded-xl transition-colors cursor-pointer"
+              title="Reenviar correo de invitación y copiar enlace"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onDetail && onDetail(user)}

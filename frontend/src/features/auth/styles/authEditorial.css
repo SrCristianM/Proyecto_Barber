@@ -1,0 +1,367 @@
+/* ==========================================================================
+   TU TURNO BARBERÍA — ATELIER NOCTURNO AUTHENTICATION CHAMBER
+   Scoped exclusively to .auth-editorial so admin/barber/client portals
+   remain 100% isolated. Shares exact typographic & brass tokens with
+   .landing-editorial.
+   ========================================================================== */
+
+.auth-editorial {
+  --auth-bg: #09090B;
+  --auth-chamber: #0E0E11;
+  --auth-vessel: #121216;
+  --auth-input-bg: #0B0B0E;
+  --auth-ink: #F5F2EB;
+  --auth-ink-muted: #A19B90;
+  --auth-ink-subtle: #6E6960;
+  --auth-brass: #C9A24A;
+  --auth-brass-soft: #DFBC6A;
+  --auth-hairline: rgba(245, 242, 235, 0.09);
+  --auth-hairline-strong: rgba(245, 242, 235, 0.16);
+  --destructive: #F87171;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+
+  background-color: var(--auth-bg);
+  color: var(--auth-ink);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.auth-editorial ::selection {
+  background: rgba(201, 162, 74, 0.32);
+  color: #F5F2EB;
+}
+
+/* Radial-masked architectural coordinate grid (extended into widescreen wings) */
+.auth-architectural-grid {
+  background-image:
+    linear-gradient(to right, rgba(201, 162, 74, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 242, 235, 0.04) 1px, transparent 1px);
+  background-size: 68px 68px;
+  -webkit-mask-image: radial-gradient(ellipse 92% 84% at 50% 50%, #000 22%, transparent 92%);
+  mask-image: radial-gradient(ellipse 92% 84% at 50% 50%, #000 22%, transparent 92%);
+}
+
+/* ==========================================================================
+   KINETIC BACKGROUND GEOMETRY & GPU OFF-MAIN-THREAD KEYFRAMES
+   Strictly transform & opacity only for 60fps compositor execution.
+   ========================================================================== */
+
+@keyframes authSpinClockwise {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes authSpinCounter {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes authOrbDriftA {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translate3d(48px, 34px, 0) scale(1.14);
+    opacity: 1;
+  }
+}
+
+@keyframes authOrbDriftB {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1.05);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate3d(-52px, -38px, 0) scale(0.92);
+    opacity: 1;
+  }
+}
+
+@keyframes authPrismFloatA {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(10px, -22px, 0) rotate(12deg);
+  }
+}
+
+@keyframes authPrismFloatB {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-12px, 20px, 0) rotate(-14deg);
+  }
+}
+
+@keyframes authPlumbPulseDown {
+  0% {
+    transform: translate3d(0, -120%, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, 920%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes authPlumbPulseUp {
+  0% {
+    transform: translate3d(0, 920%, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, -120%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes authDiagonalFilament {
+  0% {
+    transform: rotate(-32deg) translate3d(-110%, 0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: rotate(-32deg) translate3d(210%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes authMoteRise {
+  0% {
+    transform: translate3d(0px, 18vh, 0) scale(0.75);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(14px, -78vh, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+.auth-spin-slow {
+  will-change: transform;
+  transform-origin: center center;
+  animation: authSpinClockwise 54s linear infinite;
+}
+
+.auth-spin-reverse {
+  will-change: transform;
+  transform-origin: center center;
+  animation: authSpinCounter 38s linear infinite;
+}
+
+.auth-spin-medium {
+  will-change: transform;
+  transform-origin: center center;
+  animation: authSpinClockwise 28s linear infinite;
+}
+
+.auth-orb-a {
+  will-change: transform, opacity;
+  animation: authOrbDriftA 20s ease-in-out infinite;
+}
+
+.auth-orb-b {
+  will-change: transform, opacity;
+  animation: authOrbDriftB 24s ease-in-out infinite;
+}
+
+.auth-prism-float-a {
+  will-change: transform;
+  animation: authPrismFloatA 14s ease-in-out infinite;
+}
+
+.auth-prism-float-b {
+  will-change: transform;
+  animation: authPrismFloatB 17s ease-in-out infinite;
+}
+
+.auth-plumb-drop-down {
+  will-change: transform, opacity;
+  animation: authPlumbPulseDown 8.5s linear infinite;
+}
+
+.auth-plumb-drop-up {
+  will-change: transform, opacity;
+  animation: authPlumbPulseUp 9.5s linear infinite;
+  animation-delay: 2.2s;
+}
+
+.auth-diagonal-beam {
+  will-change: transform, opacity;
+  animation: authDiagonalFilament 13s linear infinite;
+}
+
+.auth-mote {
+  will-change: transform, opacity;
+  animation: authMoteRise var(--mote-dur, 14s) linear infinite;
+  animation-delay: var(--mote-delay, 0s);
+}
+
+/* Off-main-thread perimeter brass light sweep on central monolith */
+@keyframes authPerimeterSweep {
+  0% {
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+.auth-perimeter-beam {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220%;
+  height: 220%;
+  will-change: transform;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 305deg,
+    rgba(201, 162, 74, 0.45) 338deg,
+    rgba(223, 188, 106, 0.7) 352deg,
+    transparent 360deg
+  );
+  animation: authPerimeterSweep 18s linear infinite;
+}
+
+/* Off-main-thread progress bar for editorial plate crossfade */
+@keyframes authPlateProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.auth-plate-progress-fill {
+  transform-origin: left center;
+  will-change: transform;
+  animation: authPlateProgress 6.8s linear forwards;
+}
+
+/* Razor-sharp bottom brass focus hairline on form fields */
+.auth-focus-rail {
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms var(--ease-out-strong), opacity 220ms var(--ease-out-strong);
+  opacity: 0;
+}
+
+.auth-field-shell:focus-within .auth-focus-rail {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+/* Animated editorial link underline */
+.auth-editorial-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.auth-editorial-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background-color: #DFBC6A;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 220ms var(--ease-out-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .auth-editorial-link:hover::after {
+    transform: scaleX(1);
+    transform-origin: left center;
+  }
+
+  .auth-cta-sheen:hover .auth-cta-sheen-bar {
+    transform: translate3d(280%, 0, 0) skewX(-18deg);
+  }
+}
+
+.auth-cta-sheen-bar {
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  transition: transform 620ms var(--ease-editorial);
+}
+
+/* Keep browser autofill strictly dark obsidian + warm ivory */
+.auth-editorial input:-webkit-autofill,
+.auth-editorial input:-webkit-autofill:hover,
+.auth-editorial input:-webkit-autofill:focus,
+.auth-editorial input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 40px #0B0B0E inset !important;
+  -webkit-text-fill-color: #F5F2EB !important;
+  caret-color: #DFBC6A !important;
+  transition: background-color 9999s ease-out 0s;
+}
+
+/* Reduced motion contract: keep architectural engravings static, pause motion */
+@media (prefers-reduced-motion: reduce) {
+  .auth-perimeter-beam,
+  .auth-plate-progress-fill,
+  .auth-spin-slow,
+  .auth-spin-reverse,
+  .auth-spin-medium,
+  .auth-orb-a,
+  .auth-orb-b,
+  .auth-prism-float-a,
+  .auth-prism-float-b,
+  .auth-plumb-drop-down,
+  .auth-plumb-drop-up,
+  .auth-diagonal-beam,
+  .auth-mote {
+    animation: none !important;
+  }
+
+  .auth-focus-rail,
+  .auth-editorial-link::after,
+  .auth-cta-sheen-bar {
+    transition-duration: 120ms !important;
+  }
+}

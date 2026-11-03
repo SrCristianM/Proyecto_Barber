@@ -8,8 +8,10 @@ import {
   createUser,
   updateUser,
   deleteUser,
-  toggleUserStatus
+  toggleUserStatus,
+  resendInvitation
 } from "../services/usersService";
+import { getRoles } from "../../roles/services/rolesService";
 import { notifyDataChange, useDataSync, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
 
 export const availableRoles = ROLES;
@@ -18,6 +20,16 @@ const emptyForm = { nombre: "", apellido: "", documento: "", correo: "", telefon
 
 export function useUsers() {
   const [users, setUsers] = useState(() => getStoredUsers());
+  const [roles, setRoles] = useState(() => {
+    try {
+      const stored = localStorage.getItem("barber_roles_db");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return ROLES;
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // 'all' | '1' | '0'
   const [roleFilter, setRoleFilter] = useState("all"); // 'all' | id_rol
@@ -29,8 +41,29 @@ export function useUsers() {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showDeactivateModal, setShowDeactivateModal] = useState(false);
+  const [deleteConflict, setDeleteConflict] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+
+  const fetchRolesList = useCallback(async () => {
+    try {
+      const data = await getRoles();
+      if (Array.isArray(data) && data.length > 0) {
+        setRoles(data);
+        try {
+          localStorage.setItem("barber_roles_db", JSON.stringify(data));
+        } catch {}
+      }
+    } catch (err) {
+      console.warn("[Users] Usando roles locales:", err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRolesList();
+  }, [fetchRolesList]);
+
+  useDataSync([SYNC_ENTITIES.ROLES], fetchRolesList);
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -42,7 +75,7 @@ export function useUsers() {
   };
 
   const getRoleName = (id_rol) => {
-    const r = ROLES.find((role) => role.id_rol === Number(id_rol));
+    const r = roles.find((role) => role.id_rol === Number(id_rol)) || ROLES.find((role) => role.id_rol === Number(id_rol));
     return r ? r.nombre_rol : "Sin Rol";
   };
 
@@ -58,9 +91,15 @@ export function useUsers() {
         (user.documento && user.documento.toLowerCase().includes(search));
 
       const matchesStatus =
-        statusFilter === "all" ||
-        (statusFilter === "1" && user.estado === 1) ||
-        (statusFilter === "0" && user.estado === 0);
+        statusFilter === "all"
+          ? (user.eliminado !== 1 && user.eliminado !== true)
+          : statusFilter === "1"
+          ? (user.estado === 1 && !user.eliminado)
+          : statusFilter === "0"
+          ? (user.estado === 0 && !user.eliminado)
+          : statusFilter === "archived"
+          ? (user.eliminado === 1 || user.eliminado === true)
+          : true;
 
       const matchesRole =
         roleFilter === "all" || String(user.id_rol) === String(roleFilter);
@@ -111,8 +150,7 @@ export function useUsers() {
       correo: formData.correo.trim(),
       telefono: formData.telefono ? formData.telefono.trim() : null,
       id_rol: Number(formData.id_rol),
-      contrasena: formData.contrasena || "Admin123*",
-      estado: 1
+      estado: formData.estado !== undefined ? Number(formData.estado) : 1
     };
 
     try {
@@ -121,6 +159,8 @@ export function useUsers() {
         ...payload,
         id_usuario: created?.id_usuario || Math.max(...users.map((u) => u.id_usuario), 0) + 1,
         rol: getRoleName(payload.id_rol),
+        cuenta_activada: 0,
+        token_invitacion: created?.token_invitacion || "pending",
         fecha_registro: new Date().toISOString().replace("T", " ").substring(0, 19)
       };
       const updated = [newUser, ...users];
@@ -131,9 +171,33 @@ export function useUsers() {
       notifyDataChange(SYNC_ENTITIES.USERS);
       if (payload.id_rol === 4) notifyDataChange(SYNC_ENTITIES.CLIENTS);
       if (payload.id_rol === 3) notifyDataChange(SYNC_ENTITIES.BARBERS);
-      toast.success("Usuario creado exitosamente.");
+      toast.success("Usuario creado. Se ha enviado una invitación por correo para activar su cuenta.");
+
+      if (created?.activationUrl) {
+        try {
+          await navigator.clipboard.writeText(created.activationUrl);
+          toast.info("Enlace de activación copiado al portapapeles");
+        } catch (_) {}
+      }
+      fetchUsersList();
     } catch (err) {
       toast.error(err.message || "Error al crear el usuario.");
+    }
+  };
+
+  const handleResendInvitation = async (user) => {
+    try {
+      const res = await resendInvitation(user.id_usuario);
+      toast.success(res?.message || `Invitación reenviada exitosamente a ${user.correo}`);
+      if (res?.activationUrl) {
+        try {
+          await navigator.clipboard.writeText(res.activationUrl);
+          toast.info("Enlace de activación copiado al portapapeles");
+        } catch (_) {}
+      }
+      fetchUsersList();
+    } catch (err) {
+      toast.error(err.message || "No se pudo reenviar la invitación.");
     }
   };
 
@@ -190,9 +254,70 @@ export function useUsers() {
       notifyDataChange(SYNC_ENTITIES.USERS);
       if (deletedUser.id_rol === 4) notifyDataChange(SYNC_ENTITIES.CLIENTS);
       if (deletedUser.id_rol === 3) notifyDataChange(SYNC_ENTITIES.BARBERS);
-      toast.success("Usuario eliminado.");
+      toast.success("Usuario eliminado exitosamente.");
     } catch (err) {
-      toast.error(err.message || "Error al eliminar el usuario.");
+      setShowDeleteModal(false);
+      const isRefConflict =
+        err.message?.toLowerCase().includes("históricos") ||
+        err.message?.toLowerCase().includes("referenciado") ||
+        err.message?.toLowerCase().includes("asociados") ||
+        err.status === 409;
+
+      if (isRefConflict) {
+        setDeleteConflict({
+          user: selectedUser,
+          message: err.message
+        });
+      } else {
+        toast.error(err.message || "Error al eliminar el usuario.");
+        setSelectedUser(null);
+      }
+    }
+  };
+
+  const handleArchiveDelete = async (userToArchive) => {
+    const target = userToArchive || deleteConflict?.user || selectedUser;
+    if (!target) return;
+    try {
+      await deleteUser(target.id_usuario, { preserveHistory: true });
+      const updated = users.filter((user) => user.id_usuario !== target.id_usuario);
+      setUsers(updated);
+      saveStoredUsers(updated);
+      setDeleteConflict(null);
+      setShowDeleteModal(false);
+      setSelectedUser(null);
+
+      notifyDataChange(SYNC_ENTITIES.USERS);
+      if (target.id_rol === 4) notifyDataChange(SYNC_ENTITIES.CLIENTS);
+      if (target.id_rol === 3) notifyDataChange(SYNC_ENTITIES.BARBERS);
+
+      toast.success(`Cuenta de "${target.nombre} ${target.apellido}" retirada del sistema. Todo su historial contable se conserva intacto.`);
+    } catch (err) {
+      toast.error(err.message || "Error al retirar la cuenta del usuario.");
+    }
+  };
+
+  const handleCascadeDelete = async (userToDelete) => {
+    const target = userToDelete || deleteConflict?.user || selectedUser;
+    if (!target) return;
+    try {
+      await deleteUser(target.id_usuario, true);
+      const updated = users.filter((user) => user.id_usuario !== target.id_usuario);
+      setUsers(updated);
+      saveStoredUsers(updated);
+      setDeleteConflict(null);
+      setShowDeleteModal(false);
+      setSelectedUser(null);
+
+      notifyDataChange(SYNC_ENTITIES.USERS);
+      if (target.id_rol === 4) notifyDataChange(SYNC_ENTITIES.CLIENTS);
+      if (target.id_rol === 3) notifyDataChange(SYNC_ENTITIES.BARBERS);
+      notifyDataChange(SYNC_ENTITIES.APPOINTMENTS);
+      notifyDataChange(SYNC_ENTITIES.SALES);
+
+      toast.success(`Usuario "${target.nombre} ${target.apellido}" y todos sus registros han sido eliminados en cascada.`);
+    } catch (err) {
+      toast.error(err.message || "Error al eliminar usuario en cascada.");
     }
   };
 
@@ -277,6 +402,7 @@ export function useUsers() {
 
   return {
     users,
+    roles,
     searchTerm,
     setSearchTerm,
     statusFilter,
@@ -301,6 +427,8 @@ export function useUsers() {
     setShowDeleteModal,
     showDeactivateModal,
     setShowDeactivateModal,
+    deleteConflict,
+    setDeleteConflict,
     selectedUser,
     setSelectedUser,
     resetForm,
@@ -314,6 +442,9 @@ export function useUsers() {
     openDetailModal,
     openDeleteModal,
     openDeactivateModal,
-    getRoleName
+    getRoleName,
+    handleResendInvitation,
+    handleCascadeDelete,
+    handleArchiveDelete
   };
 }

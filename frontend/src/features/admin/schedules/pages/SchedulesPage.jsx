@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router";
 import { Plus, Download, RotateCcw, User, Calendar } from "lucide-react";
 import { motion } from "motion/react";
 import { usePermissions } from "../../../auth/hooks/usePermissions";
@@ -14,6 +15,7 @@ import SearchBar from "../../shared/components/SearchBar";
 import StatusFilterPills from "../../shared/components/StatusFilterPills";
 import FilterSelect from "../../shared/components/FilterSelect";
 import ViewModeToggle from "../../shared/components/ViewModeToggle";
+import { useSearchHighlight } from "../../shared/hooks/useSearchHighlight";
 
 const TABS = [
   { key: "schedules", label: "Horarios" },
@@ -21,8 +23,21 @@ const TABS = [
 ];
 
 export default function SchedulesPage() {
+  const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("schedules");
   const [viewMode, setViewMode] = useState("table");
+
+  useSearchHighlight();
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab");
+    const novParam = searchParams.get("novedadId");
+    const highlightParam = searchParams.get("highlightId") || searchParams.get("highlight");
+
+    if (tabParam === "novelties" || novParam || (highlightParam && String(highlightParam).includes("nov"))) {
+      setActiveTab("novelties");
+    }
+  }, [searchParams]);
 
   const {
     schedules = [],
@@ -75,12 +90,12 @@ export default function SchedulesPage() {
   const canToggleSchedule = hasPermission("horarios", "activar");
   const canDeleteSchedule = hasPermission("horarios", "eliminar");
 
-  const onHandleCreate = () => {
-    handleCreate();
+  const onHandleCreate = (submissionData) => {
+    handleCreate(submissionData);
   };
 
-  const onHandleEdit = () => {
-    handleEdit();
+  const onHandleEdit = (submissionData) => {
+    handleEdit(submissionData);
   };
 
   const onHandleDelete = () => {
@@ -156,7 +171,7 @@ export default function SchedulesPage() {
 
           <div className="bg-card border border-border rounded-xl p-3 sm:p-5 shadow-xs">
             {/* Toolbar Estandarizada */}
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
+            <div className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
               <div className="flex flex-wrap items-center gap-3 flex-1">
                 {/* SearchBar */}
                 <SearchBar

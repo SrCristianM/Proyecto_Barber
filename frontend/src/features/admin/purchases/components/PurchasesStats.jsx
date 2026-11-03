@@ -2,38 +2,56 @@ import { DollarSign, ShoppingBag, TrendingUp, CheckCircle } from "lucide-react";
 import { motion } from "motion/react";
 
 export default function PurchasesStats({
-  totalToday,
-  totalMonth,
-  averagePurchase,
-  countRegistradas,
-  countAnuladas
+  totalPeriod = 0,
+  totalToday = 0,
+  totalMonth = 0,
+  totalYear = 0,
+  averagePurchase = 0,
+  countRegistradas = 0,
+  countAnuladas = 0,
+  periodFilter = "all"
 }) {
+  const getPeriodTitle = () => {
+    switch (periodFilter) {
+      case "day":
+        return "Compras del Día";
+      case "week":
+        return "Compras de la Semana";
+      case "month":
+        return "Compras del Mes";
+      case "year":
+        return "Compras del Año";
+      default:
+        return "Inversión en Compras";
+    }
+  };
+
   const stats = [
     {
-      title: "Compras del Mes",
-      value: `$${Number(totalMonth).toLocaleString("es-CO")}`,
-      subtitle: `${countRegistradas} compras`,
+      title: getPeriodTitle(),
+      value: `$${Number(totalPeriod || totalMonth).toLocaleString("es-CO")}`,
+      subtitle: `${countRegistradas} orden(es) en período`,
       icon: <DollarSign className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />,
       color: "text-primary"
     },
     {
-      title: "Compras de Hoy",
+      title: "Inversión Hoy",
       value: `$${Number(totalToday).toLocaleString("es-CO")}`,
-      subtitle: "Inversión hoy",
+      subtitle: "Gasto en compras hoy",
       icon: <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5 text-success" />,
       color: "text-success"
     },
     {
-      title: "Ticket Promedio",
-      value: `$${Number(averagePurchase).toLocaleString("es-CO")}`,
-      subtitle: "Por orden",
+      title: "Inversión Anual",
+      value: `$${Number(totalYear).toLocaleString("es-CO")}`,
+      subtitle: "Acumulado del año",
       icon: <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-warning" />,
       color: "text-warning"
     },
     {
-      title: "Estado Compras",
-      value: `${countRegistradas}`,
-      subtitle: `${countAnuladas} anuladas`,
+      title: "Ticket Promedio",
+      value: `$${Number(averagePurchase).toLocaleString("es-CO")}`,
+      subtitle: `${countAnuladas} compra(s) anulada(s)`,
       icon: <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-500" />,
       color: "text-foreground"
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
 import {
   BarChart3,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import SearchableSelect from "../../admin/shared/components/SearchableSelect";
 import Modal from "../../admin/shared/components/Modal";
+import TablePagination from "../../admin/shared/components/TablePagination";
 import { getBarberReports, getCurrentBarberProfile } from "../services/barberStorageService";
 import { exportToStyledExcel } from "../../../shared/utils/excelExporter";
 
@@ -62,6 +63,21 @@ export default function BarberReportsPage() {
       String(apt.id_cita).includes(search)
     );
   });
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredList.length, activeTab, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredList.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedList = useMemo(() => {
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredList.slice(start, start + itemsPerPage);
+  }, [filteredList, validPage, itemsPerPage]);
 
   const handleExportExcel = () => {
     const listToExport = filteredList;
@@ -301,7 +317,7 @@ export default function BarberReportsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60 text-xs sm:text-sm">
-                {filteredList.map((apt) => (
+                {paginatedList.map((apt) => (
                   <tr key={apt.id_cita} className="hover:bg-accent/40 transition-colors">
                     <td className="py-4 px-4 sm:px-6 font-mono font-black text-foreground">
                       #{apt.id_cita}
@@ -337,6 +353,20 @@ export default function BarberReportsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {filteredList.length > 0 && (
+          <div className="p-3 sm:p-4 border-t border-border/60">
+            <TablePagination
+              currentPage={validPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              totalItems={filteredList.length}
+              currentItemsCount={paginatedList.length}
+              itemsPerPage={itemsPerPage}
+              entityName="citas del reporte"
+            />
           </div>
         )}
       </div>

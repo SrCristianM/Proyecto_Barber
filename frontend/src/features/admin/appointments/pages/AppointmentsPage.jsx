@@ -1,4 +1,7 @@
-import { Plus, ChevronLeft, ChevronRight, Calendar as CalendarIcon, User, RotateCcw, Download } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { Plus, ChevronLeft, ChevronRight, Calendar as CalendarIcon, User, RotateCcw, Download, MessageSquareText } from "lucide-react";
+import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 import { usePermissions } from "../../../auth/hooks/usePermissions";
 import { useAppointments } from "../hooks/useAppointments";
@@ -10,8 +13,10 @@ import SearchBar from "../../shared/components/SearchBar";
 import StatusFilterPills from "../../shared/components/StatusFilterPills";
 import FilterSelect from "../../shared/components/FilterSelect";
 import { exportToStyledExcel } from "../../../../shared/utils/excelExporter";
+import { triggerAutonomousScan } from "../services/appointmentsService";
 
 export default function AppointmentsPage() {
+  const [searchParams] = useSearchParams();
   useSearchHighlight();
   const {
     appointmentsForDate,
@@ -19,6 +24,7 @@ export default function AppointmentsPage() {
     view,
     setView,
     selectedDate,
+    setSelectedDate,
     searchTerm,
     setSearchTerm,
     statusFilter,
@@ -50,12 +56,45 @@ export default function AppointmentsPage() {
     formData,
     setFormData,
     resetForm,
+    fetchAppointments,
     handleCreate,
     handleEdit,
     openCreateModal,
     openCreateFromSlot,
     openEditModal
   } = useAppointments();
+
+  const [isScanningWhatsApp, setIsScanningWhatsApp] = useState(false);
+
+  const handleTriggerWhatsAppScan = async () => {
+    setIsScanningWhatsApp(true);
+    try {
+      const res = await triggerAutonomousScan(24);
+      if (res && res.success !== false) {
+        toast.success("Escaneo de recordatorios completado", {
+          description: `Se procesaron las citas de las próximas 24 horas. Recordatorios emitidos: ${res.data?.dispatched || res.dispatched || 0}.`
+        });
+        if (fetchAppointments) fetchAppointments();
+      } else {
+        toast.error(res?.message || "No se pudo completar el escaneo de WhatsApp");
+      }
+    } catch (err) {
+      toast.error(err.message || "Error al conectar con el servicio de WhatsApp");
+    } finally {
+      setIsScanningWhatsApp(false);
+    }
+  };
+
+  useEffect(() => {
+    const targetFecha = searchParams.get("fecha");
+    if (targetFecha && targetFecha !== selectedDate) {
+      setSelectedDate(targetFecha);
+    }
+    const targetView = searchParams.get("view");
+    if (targetView && (targetView === "calendar" || targetView === "list") && targetView !== view) {
+      setView(targetView);
+    }
+  }, [searchParams, selectedDate, setSelectedDate, view, setView]);
 
   const { hasPermission } = usePermissions();
   const canCreateAppointment = hasPermission("citas", "crear");
@@ -115,6 +154,16 @@ export default function AppointmentsPage() {
           <p className="text-sm text-muted-foreground mt-0.5">Gestiona las citas de la barbería y su disponibilidad</p>
         </div>
         <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <button
+            onClick={handleTriggerWhatsAppScan}
+            disabled={isScanningWhatsApp}
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2.5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-xl transition-all text-sm font-semibold shadow-2xs cursor-pointer disabled:opacity-50"
+            title="Escanear y enviar recordatorios de WhatsApp con 3 opciones interactivas"
+          >
+            <MessageSquareText className={`h-4 w-4 ${isScanningWhatsApp ? "animate-pulse" : ""}`} />
+            <span className="hidden md:inline">{isScanningWhatsApp ? "Escaneando..." : "Recordatorios WhatsApp"}</span>
+            <span className="md:hidden">WhatsApp</span>
+          </button>
           <button
             onClick={handleExportAppointments}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2.5 bg-card hover:bg-accent border border-border text-foreground rounded-xl transition-colors text-sm font-medium shadow-2xs cursor-pointer"
@@ -179,7 +228,7 @@ export default function AppointmentsPage() {
         </div>
 
         {/* Navegación de fecha */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
           <motion.button
             whileTap={{ scale: 0.88 }}
             onClick={goToPrevDay}
@@ -219,7 +268,7 @@ export default function AppointmentsPage() {
 
       {/* Toolbar Estandarizada si está en vista Lista */}
       {view === "list" && (
-        <div className="flex flex-wrap items-center gap-3 p-4 bg-card border border-border rounded-xl shadow-xs">
+        <div className="relative z-20 flex flex-wrap items-center gap-3 p-4 bg-card border border-border rounded-xl shadow-xs">
           <SearchBar
             value={searchTerm}
             onChange={setSearchTerm}
@@ -233,8 +282,11 @@ export default function AppointmentsPage() {
             options={[
               { key: "all", label: "Todas" },
               { key: "Programada", label: "Programadas" },
+              { key: "Confirmada", label: "Confirmadas" },
+              { key: "Reprogramada", label: "Reprogramadas" },
               { key: "Completada", label: "Completadas" },
-              { key: "Cancelada", label: "Canceladas" }
+              { key: "Cancelada", label: "Canceladas" },
+              { key: "Cancelada por Cliente", label: "Canceladas por Cliente" }
             ]}
           />
 
@@ -287,6 +339,7 @@ export default function AppointmentsPage() {
               getBarberName={getBarberName}
               getServiceInfo={getServiceInfo}
               onEdit={canEditAppointment ? openEditModal : undefined}
+              onReload={fetchAppointments}
             />
           )}
         </motion.div>

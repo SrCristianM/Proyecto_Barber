@@ -1,111 +1,215 @@
-import { motion } from "motion/react";
-import { ShieldCheck, Clock, Wine, Scissors, Award } from "lucide-react";
-import { ImageWithFallback } from "./figma/ImageWithFallback";
-import { Link } from "react-router";
-
-const BANNER_IMG = "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080";
+import { useRef } from "react";
+import { motion, useScroll, useTransform, useReducedMotion } from "motion/react";
 
 const PILLARS = [
   {
-    icon: <ShieldCheck className="w-6 h-6 text-[#C9A24A]" />,
-    title: "Esterilización Grado Médico",
-    desc: "Herramientas 100% esterilizadas y navajas descartables individuales para tu total seguridad y tranquilidad.",
+    roman: "I",
+    tag: "Diagnóstico & Visagismo",
+    title: "Cada rostro dicta su propia geometría.",
+    body: "Antes de tocar la máquina o la tijera, estudiamos tus facciones, remolinos y densidad capilar para diseñar un corte que crezca con estructura impecable."
   },
   {
-    icon: <Wine className="w-6 h-6 text-[#C9A24A]" />,
-    title: "Hospitalidad & Confort VIP",
-    desc: "Disfruta de una bebida de cortesía, café de especialidad y un ambiente relajante con toallas calientes aromatizadas.",
+    roman: "II",
+    tag: "Higiene Grado Clínico",
+    title: "Acero japonés y navajas de un solo uso.",
+    body: "Esterilización UV y desinfección hospitalaria entre cada turno. Toallas calientes infusionadas al vapor para abrir el poro sin irritación."
   },
   {
-    icon: <Clock className="w-6 h-6 text-[#C9A24A]" />,
-    title: "Puntualidad Garantizada",
-    desc: "Tu tiempo es valioso. Con nuestro sistema de turnos online, te atendemos puntualmente sin demoras.",
-  },
+    roman: "III",
+    tag: "Tiempo Respetado",
+    title: "Tu silla te espera a la hora exacta.",
+    body: "Nuestro sistema sincroniza la duración real de cada servicio con el calendario de tu barbero. Cero salas de espera saturadas."
+  }
 ];
 
-export default function PhilosophyBanner() {
+function PillarStepCard({ pillar, index, scrollYProgress }) {
+  const start = 0.14 + index * 0.25;
+  const peak = start + 0.12;
+  const end = start + 0.26;
+
+  const opacity = useTransform(
+    scrollYProgress,
+    [start - 0.08, start, peak, end],
+    index === PILLARS.length - 1 ? [0.22, 1, 1, 1] : [0.22, 1, 1, 0.32]
+  );
+  const x = useTransform(scrollYProgress, [start - 0.08, start], [16, 0]);
+
   return (
-    <section id="nosotros" className="relative py-28 overflow-hidden bg-[#0D0D0D]">
-      {/* Background Image with Deep Overlay */}
-      <ImageWithFallback
-        src={BANNER_IMG}
-        alt="Interior de barbería clásica y elegante"
-        className="absolute inset-0 w-full h-full object-cover"
-        style={{ filter: "brightness(0.18) contrast(1.15)" }}
-      />
+    <motion.article
+      style={{ opacity, x }}
+      className="py-5 border-t border-[#F5F2EB]/15 first:border-t-0"
+    >
+      <div className="flex items-center gap-3 mb-1.5">
+        <span className="font-editorial-mono text-xs text-[#C9A24A]">0{index + 1}</span>
+        <span className="font-editorial-mono text-[0.65rem] uppercase tracking-[0.2em] text-[#DFBC6A]">
+          {pillar.tag}
+        </span>
+      </div>
+      <h3 className="font-editorial-serif text-xl xl:text-2xl font-semibold text-[#F5F2EB] leading-snug mb-1.5">
+        {pillar.title}
+      </h3>
+      <p className="text-xs xl:text-sm text-[#D6D1C7]/85 leading-relaxed">{pillar.body}</p>
+    </motion.article>
+  );
+}
 
-      {/* Decorative Gold Ambient Radial Glow */}
-      <div className="ambient-glow-gold w-[600px] h-[600px] -top-24 -left-20 opacity-20" />
-      <div className="ambient-glow-gold w-[600px] h-[600px] bottom-0 right-0 opacity-25" />
+export default function PhilosophyBanner() {
+  const stageRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
 
-      <div className="relative z-10 max-w-7xl mx-auto px-6">
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ["start start", "end end"]
+  });
 
-        {/* Top Header */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center mb-16">
-          <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="lg:col-span-7"
-          >
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-[2px] bg-[#C9A24A]" />
-              <span className="text-[#C9A24A] text-xs font-bold tracking-[0.25em] uppercase">
-                NUESTRA FILOSOFÍA
-              </span>
+  // Scroll-scrubbed opening window: expands from framed atelier plate to full-bleed stage
+  const clipPath = useTransform(
+    scrollYProgress,
+    [0, 0.36],
+    [
+      "inset(11% 14% 11% 14% round 24px)",
+      "inset(0% 0% 0% 0% round 0px)"
+    ]
+  );
+  const imageScale = useTransform(scrollYProgress, [0, 1], [1.12, 1]);
+  const railScaleY = useTransform(scrollYProgress, [0.1, 0.92], [0, 1]);
+
+  if (shouldReduceMotion) {
+    return (
+      <section id="nosotros" className="py-24 bg-[#0E0E11] hairline-y">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-5">
+            <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+              02 / El Estándar Tu Turno
             </div>
-            <h2 className="text-white text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15]">
-              Pasión por la tradición,{" "}
-              <span className="text-gold-gradient">compromiso con tu estilo</span>
+            <h2 className="font-editorial-serif text-4xl sm:text-5xl font-semibold text-[#F5F2EB] leading-[1.04] mb-6">
+              Más que un corte, una disciplina <span className="italic text-[#DFBC6A]">artesanal.</span>
             </h2>
-          </motion.div>
+            <img
+              src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=85"
+              alt="Maestro barbero ejecutando ritual clásico"
+              className="w-full aspect-[4/3] object-cover rounded-2xl border border-[#F5F2EB]/12"
+            />
+          </div>
+          <div className="lg:col-span-7 divide-y divide-[#F5F2EB]/10">
+            {PILLARS.map((pillar, idx) => (
+              <div key={pillar.roman} className="py-6">
+                <div className="font-editorial-mono text-xs uppercase tracking-[0.2em] text-[#C9A24A] mb-2">
+                  0{idx + 1} · {pillar.tag}
+                </div>
+                <h3 className="font-editorial-serif text-2xl font-semibold text-[#F5F2EB] mb-2">
+                  {pillar.title}
+                </h3>
+                <p className="text-sm text-[#A19B90] leading-relaxed">{pillar.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
-          <motion.div
-            initial={{ opacity: 0, x: 30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7, delay: 0.2 }}
-            className="lg:col-span-5 flex flex-col justify-between"
-          >
-            <p className="text-[#B5B5B5] text-sm sm:text-base leading-relaxed mb-6 font-normal">
-              Llevamos más de 5 años elevando el estándar de la barbería clásica. Para nosotros, cada corte es una escultura milimétrica y cada visita, una experiencia de renovación personal.
-            </p>
+  return (
+    <section id="nosotros" className="relative bg-[#0E0E11]">
+      {/* Mobile / Tablet Clean Editorial View (< lg) */}
+      <div className="lg:hidden py-24 px-5 sm:px-8 max-w-3xl mx-auto">
+        <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+          02 / El Estándar Tu Turno
+        </div>
+        <h2 className="font-editorial-serif text-4xl sm:text-5xl font-semibold text-[#F5F2EB] leading-[1.04] mb-8">
+          Más que un corte, una disciplina <span className="italic text-[#DFBC6A]">artesanal.</span>
+        </h2>
 
-            <div className="flex items-center gap-4">
-              <Link
-                to="/login"
-                className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#C9A24A] text-[#0D0D0D] font-bold text-xs tracking-wider shadow-[0_0_20px_rgba(201,162,74,0.3)] hover:bg-[#E0B85C] transition-all duration-300"
-              >
-                <span>RESERVAR MI TURNO</span>
-              </Link>
-            </div>
-          </motion.div>
+        <div className="rounded-2xl overflow-hidden border border-[#F5F2EB]/12 mb-8 aspect-[16/10]">
+          <img
+            src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=85"
+            alt="Ritual clásico en Tu Turno Barbería"
+            loading="lazy"
+            className="w-full h-full object-cover"
+          />
         </div>
 
-        {/* 3 Pillars Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {PILLARS.map((pillar, i) => (
+        <div className="divide-y divide-[#F5F2EB]/10 border-t border-b border-[#F5F2EB]/10">
+          {PILLARS.map((pillar, idx) => (
             <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 25 }}
+              key={pillar.roman}
+              initial={{ opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: i * 0.15 }}
-              whileHover={{ y: -6 }}
-              className="p-8 rounded-2xl bg-[#121212]/80 backdrop-blur-xl border border-white/10 hover:border-[#C9A24A]/50 transition-all duration-300 shadow-[0_15px_30px_rgba(0,0,0,0.6)] group"
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              className="py-6"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#C9A24A]/10 border border-[#C9A24A]/30 flex items-center justify-center mb-6 group-hover:bg-[#C9A24A] group-hover:text-black transition-colors duration-300">
-                {pillar.icon}
+              <div className="font-editorial-mono text-xs uppercase tracking-[0.18em] text-[#C9A24A] mb-1.5">
+                0{idx + 1} · {pillar.tag}
               </div>
-              <h3 className="text-white text-lg font-bold mb-3 tracking-wide group-hover:text-[#D4AF37] transition-colors">
+              <h3 className="font-editorial-serif text-2xl font-semibold text-[#F5F2EB] mb-2">
                 {pillar.title}
               </h3>
-              <p className="text-[#9E9E9E] text-xs leading-relaxed">
-                {pillar.desc}
-              </p>
+              <p className="text-sm text-[#A19B90] leading-relaxed">{pillar.body}</p>
             </motion.div>
           ))}
+        </div>
+      </div>
+
+      {/* Desktop Pinned Scroll-Scrubbed Opening Window Stage (>= lg) */}
+      <div ref={stageRef} className="hidden lg:block relative h-[225vh]">
+        <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center">
+          {/* Expanding Architectural Frame */}
+          <motion.div
+            style={{ clipPath }}
+            className="absolute inset-0 overflow-hidden will-change-[clip-path]"
+          >
+            <motion.img
+              style={{ scale: imageScale }}
+              src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1920&q=85"
+              alt="Maestro barbero trabajando con precisión"
+              loading="lazy"
+              className="w-full h-full object-cover will-change-transform"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#09090B]/92 via-[#09090B]/74 to-[#09090B]/86" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#09090B] via-transparent to-[#09090B]/65" />
+          </motion.div>
+
+          {/* Foreground Editorial Chapters Synchronized with Scroll */}
+          <div className="relative z-10 max-w-7xl w-full mx-auto px-8 grid grid-cols-12 gap-12 items-center">
+            <div className="col-span-6">
+              <div className="font-editorial-mono text-xs uppercase tracking-[0.24em] text-[#C9A24A] mb-4">
+                02 / El Estándar Tu Turno
+              </div>
+              <h2 className="font-editorial-serif text-5xl xl:text-6xl font-semibold text-[#F5F2EB] leading-[1.02] mb-6">
+                Donde la tradición conoce la{" "}
+                <span className="italic font-medium text-[#DFBC6A]">exactitud moderna.</span>
+              </h2>
+              <p className="text-base text-[#D6D1C7]/85 max-w-md leading-relaxed">
+                Desliza para recorrer los tres principios innegociables que rigen cada servicio
+                dentro de nuestra casa.
+              </p>
+            </div>
+
+            <div className="col-span-6 relative pl-8">
+              {/* Vertical Scroll Progress Rail */}
+              <div
+                aria-hidden="true"
+                className="absolute left-0 top-4 bottom-4 w-[1px] bg-[#F5F2EB]/15 overflow-hidden"
+              >
+                <motion.div
+                  style={{ scaleY: railScaleY }}
+                  className="w-full h-full bg-[#C9A24A] origin-top"
+                />
+              </div>
+
+              <div>
+                {PILLARS.map((pillar, idx) => (
+                  <PillarStepCard
+                    key={pillar.roman}
+                    pillar={pillar}
+                    index={idx}
+                    scrollYProgress={scrollYProgress}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

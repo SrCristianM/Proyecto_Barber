@@ -10,6 +10,7 @@ import {
   TrendingDown,
   AlertCircle
 } from "lucide-react";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function WarehouseItemModal({
   isOpen,
@@ -212,67 +213,77 @@ export default function WarehouseItemModal({
                 placeholder="Ej. Cuchillas Derby Premium (Caja x 100)"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
                 required
               />
             </div>
 
             {/* Categoría y Proveedor / Unidad de Medida según modo */}
             {isEditing ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-foreground mb-1.5">
                     Categoría:
                   </label>
-                  <select
+                  <SearchableSelect
                     value={categoria}
-                    onChange={(e) => setCategoria(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                  >
-                    <option value="Afeitado y Corte">Afeitado y Corte</option>
-                    <option value="Higiene y Desinfección">Higiene y Desinfección</option>
-                    <option value="Cuidado Facial">Cuidado Facial</option>
-                    <option value="Protección y Bioseguridad">Protección y Bioseguridad</option>
-                    <option value="Capilar y Peinado">Capilar y Peinado</option>
-                    <option value="Herramientas y Accesorios">Herramientas y Accesorios</option>
-                  </select>
+                    onChange={(val) => setCategoria(val)}
+                    options={[
+                      { value: "Afeitado y Corte", label: "Afeitado y Corte" },
+                      { value: "Higiene y Desinfección", label: "Higiene y Desinfección" },
+                      { value: "Cuidado Facial", label: "Cuidado Facial" },
+                      { value: "Protección y Bioseguridad", label: "Protección y Bioseguridad" },
+                      { value: "Capilar y Peinado", label: "Capilar y Peinado" },
+                      { value: "Herramientas y Accesorios", label: "Herramientas y Accesorios" }
+                    ]}
+                    placeholder="Seleccionar categoría..."
+                    size="md"
+                    searchable={false}
+                    className="w-full"
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1">
                     <Building2 className="w-3.5 h-3.5 text-amber-400" /> Proveedor Habitual:
                   </label>
-                  <select
-                    value={proveedorId}
-                    onChange={(e) => setProveedorId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                  >
-                    {suppliers.map((prov) => (
-                      <option key={prov.id_proveedor} value={prov.id_proveedor}>
-                        {prov.nombre}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(proveedorId || "")}
+                    onChange={(val) => setProveedorId(val)}
+                    options={suppliers.map((prov) => ({
+                      value: String(prov.id_proveedor),
+                      label: prov.nombre,
+                      subtitle: prov.contacto || "Proveedor de bodega"
+                    }))}
+                    placeholder="Seleccionar proveedor..."
+                    size="md"
+                    searchable={suppliers.length > 5}
+                    className="w-full"
+                  />
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-foreground mb-1.5">
                     Categoría:
                   </label>
-                  <select
+                  <SearchableSelect
                     value={categoria}
-                    onChange={(e) => setCategoria(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                  >
-                    <option value="Afeitado y Corte">Afeitado y Corte</option>
-                    <option value="Higiene y Desinfección">Higiene y Desinfección</option>
-                    <option value="Cuidado Facial">Cuidado Facial</option>
-                    <option value="Protección y Bioseguridad">Protección y Bioseguridad</option>
-                    <option value="Capilar y Peinado">Capilar y Peinado</option>
-                    <option value="Herramientas y Accesorios">Herramientas y Accesorios</option>
-                  </select>
+                    onChange={(val) => setCategoria(val)}
+                    options={[
+                      { value: "Afeitado y Corte", label: "Afeitado y Corte" },
+                      { value: "Higiene y Desinfección", label: "Higiene y Desinfección" },
+                      { value: "Cuidado Facial", label: "Cuidado Facial" },
+                      { value: "Protección y Bioseguridad", label: "Protección y Bioseguridad" },
+                      { value: "Capilar y Peinado", label: "Capilar y Peinado" },
+                      { value: "Herramientas y Accesorios", label: "Herramientas y Accesorios" }
+                    ]}
+                    placeholder="Seleccionar categoría..."
+                    size="md"
+                    searchable={false}
+                    className="w-full"
+                  />
                 </div>
 
                 <div>
@@ -284,7 +295,7 @@ export default function WarehouseItemModal({
                     placeholder="Ej. Caja, Bote 500ml, Frasco 1L"
                     value={unidadMedida}
                     onChange={(e) => setUnidadMedida(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
                     required
                   />
                 </div>
@@ -351,14 +362,17 @@ export default function WarehouseItemModal({
                     <label className="block text-xs font-bold text-foreground mb-1.5">
                       Tipo de Movimiento: <span className="text-amber-500">*</span>
                     </label>
-                    <select
+                    <SearchableSelect
                       value={tipoMovimiento}
-                      onChange={handleTipoMovimientoChange}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                    >
-                      <option value="Cargo por ajuste">1. Cargo por ajuste (+)</option>
-                      <option value="Descargo por ajuste">2. Descargo por ajuste (-)</option>
-                    </select>
+                      onChange={(val) => handleTipoMovimientoChange({ target: { value: val } })}
+                      options={[
+                        { value: "Cargo por ajuste", label: "1. Cargo por ajuste (+)", subtitle: "Ingresar stock adicional" },
+                        { value: "Descargo por ajuste", label: "2. Descargo por ajuste (-)", subtitle: "Descontar por merma o rotura" }
+                      ]}
+                      size="md"
+                      searchable={false}
+                      className="w-full"
+                    />
                   </div>
 
                   <div>
@@ -423,7 +437,7 @@ export default function WarehouseItemModal({
             ) : (
               /* SECCIÓN MODO CREACIÓN ORIGINAL */
               <>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-foreground mb-1.5">
                       Stock Inicial en Bodega:
@@ -453,22 +467,24 @@ export default function WarehouseItemModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1">
                       <Building2 className="w-3.5 h-3.5 text-amber-400" /> Proveedor Habitual:
                     </label>
-                    <select
-                      value={proveedorId}
-                      onChange={(e) => setProveedorId(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                    >
-                      {suppliers.map((prov) => (
-                        <option key={prov.id_proveedor} value={prov.id_proveedor}>
-                          {prov.nombre}
-                        </option>
-                      ))}
-                    </select>
+                    <SearchableSelect
+                      value={String(proveedorId || "")}
+                      onChange={(val) => setProveedorId(val)}
+                      options={suppliers.map((prov) => ({
+                        value: String(prov.id_proveedor),
+                        label: prov.nombre,
+                        subtitle: prov.contacto || "Proveedor de bodega"
+                      }))}
+                      placeholder="Seleccionar proveedor..."
+                      size="md"
+                      searchable={suppliers.length > 5}
+                      className="w-full"
+                    />
                   </div>
 
                   <div>

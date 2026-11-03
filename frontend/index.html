@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 
 <head>
 
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <title>Tu Turno Barber | Barbería & Sistema de Citas</title>
   <meta name="description"
     content="Tu Turno Barber - Reserva tu turno con los mejores barberos, catalogo de servicios, paquetes exclusivos y gestión completa." />
@@ -15,7 +18,7 @@
     body {
       min-height: 100%;
       margin: 0;
-      overflow-x: hidden;
+      overflow-x: clip;
     }
 
     #root {
@@ -25,18 +28,46 @@
   <script>
     (function () {
       try {
-        var raw = localStorage.getItem("barber_settings");
+        var path = window.location.pathname;
         var isDark = false;
-        if (raw) {
-          var parsed = JSON.parse(raw);
-          if (typeof parsed?.system?.modo_oscuro === "boolean") {
-            isDark = parsed.system.modo_oscuro;
+        var user = null;
+        try {
+          var rawUser = localStorage.getItem("barber_current_user");
+          if (rawUser) user = JSON.parse(rawUser);
+        } catch (e) {}
+
+        var contextKey = "barber_theme_public";
+        if (path.startsWith("/portal") || path.startsWith("/cliente")) {
+          contextKey = "barber_theme_client";
+        } else if (path.startsWith("/barbero")) {
+          contextKey = "barber_theme_barber";
+        } else if (path.startsWith("/dashboard")) {
+          contextKey = "barber_theme_admin";
+        }
+
+        var userTheme = null;
+        if (user && user.id_usuario) {
+          userTheme = localStorage.getItem(contextKey + "_user_" + user.id_usuario);
+          if (userTheme !== null) {
+            isDark = userTheme === "dark";
           }
         }
-        if (!isDark) {
-          var stored = localStorage.getItem("barber_theme_mode");
-          if (stored === "dark") isDark = true;
+
+        if (userTheme === null || userTheme === undefined) {
+          var savedContext = localStorage.getItem(contextKey);
+          if (savedContext !== null) {
+            isDark = savedContext === "dark";
+          } else if (contextKey === "barber_theme_admin") {
+            var raw = localStorage.getItem("barber_settings");
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (typeof parsed?.system?.modo_oscuro === "boolean") {
+                isDark = parsed.system.modo_oscuro;
+              }
+            }
+          }
         }
+
         if (isDark) {
           document.documentElement.classList.add("dark");
           document.documentElement.style.colorScheme = "dark";

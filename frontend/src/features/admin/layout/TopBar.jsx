@@ -64,7 +64,7 @@ const TopBar = ({ isDark, setIsDark, sidebarOpen, setSidebarOpen, isMobile }) =>
   };
 
   return (
-    <header className="h-16 bg-card/95 backdrop-blur-md border-b border-border px-3 sm:px-6 flex items-center justify-between sticky top-0 z-35 gap-2 sm:gap-4 shadow-xs shrink-0 transition-colors">
+    <header className="h-16 bg-card/95 backdrop-blur-md border-b border-border px-3 sm:px-6 flex items-center justify-between sticky top-0 z-40 gap-2 sm:gap-4 shadow-xs shrink-0 transition-colors w-full">
       {/* Botón de menú móvil + Disparador de Command Palette Global (Ctrl + K) */}
       <div className="flex items-center gap-2 flex-1 max-w-md min-w-0">
         <button

@@ -81,7 +81,7 @@ export default function ScheduleCard({
               Días de Turno
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {(schedule.dias_semana || []).map((dia) => (
+              {(Array.isArray(schedule.dias_semana) && schedule.dias_semana.length > 0 ? schedule.dias_semana : (schedule.dia_semana ? [schedule.dia_semana] : [])).map((dia) => (
                 <span
                   key={dia}
                   className="px-2 py-0.5 text-xs bg-primary/10 text-primary rounded-lg font-semibold border border-primary/20"

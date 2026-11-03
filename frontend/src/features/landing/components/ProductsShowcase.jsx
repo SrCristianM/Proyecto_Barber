@@ -1,139 +1,109 @@
-import { motion } from "motion/react";
-import { ShoppingBag, Check, Star } from "lucide-react";
-import { Link } from "react-router";
-import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { ArrowUpRight, PackageCheck } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { formatCOP, useSmartBookingNavigate } from "../services/landingPublicService.js";
 
-const PRODUCTS = [
-  {
-    id: 1,
-    name: "Pomada Fijadora Mate Gold",
-    category: "Estilizado Capilar",
-    price: "$35.000",
-    badge: "TOP VENTAS",
-    rating: 4.9,
-    desc: "Fijación fuerte y acabado natural sin brillo ni residuos. Fácil de retirar con agua.",
-    image: "https://images.unsplash.com/photo-1527799820374-dcf8d9d4a388?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=500",
-  },
-  {
-    id: 2,
-    name: "Aceite de Argán & Jojoba para Barba",
-    category: "Cuidado de Barba",
-    price: "$42.000",
-    badge: "100% ORGÁNICO",
-    rating: 5.0,
-    desc: "Hidratación profunda, suavidad extrema y brillo sutil con fragancia amaderada de cedro.",
-    image: "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=500",
-  },
-  {
-    id: 3,
-    name: "Polvo Texturizante Voluminizador",
-    category: "Efecto Textura",
-    price: "$30.000",
-    badge: "TENDENCIA",
-    rating: 4.8,
-    desc: "Aporta volumen instantáneo y fijación flexible ideal para peinados modernos con textura.",
-    image: "https://images.unsplash.com/photo-1583209814683-c023dd293cc6?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=500",
-  },
-  {
-    id: 4,
-    name: "Tónico Aftershave de Eucalipto",
-    category: "Post Afeitado",
-    price: "$28.000",
-    badge: "REFRESCANTE",
-    rating: 4.9,
-    desc: "Calma la piel inmediatamente después del afeitado, previene la irritación y cierra poros.",
-    image: "https://images.unsplash.com/photo-1556228720-195a672e8a03?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=500",
-  },
-];
+const EDITORIAL_EASE = [0.22, 1, 0.36, 1];
 
-export default function ProductsShowcase() {
+export default function ProductsShowcase({ products = [] }) {
+  const shouldReduceMotion = useReducedMotion();
+  const { goToProductsStore } = useSmartBookingNavigate();
+
+  if (!products || products.length === 0) return null;
+
   return (
-    <section className="py-24 bg-[#0A0A0A] relative overflow-hidden">
-      {/* Ambient background glow */}
-      <div className="ambient-glow-gold w-[450px] h-[450px] bottom-0 -left-20 opacity-20" />
-
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+    <section id="productos" className="py-24 sm:py-32 bg-[#09090B]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-14 hairline-b mb-14">
           <div>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-[2px] bg-[#C9A24A]" />
-              <span className="text-[#C9A24A] text-xs font-bold tracking-[0.25em] uppercase">
-                PRODUCTOS PROFESIONALES
-              </span>
+            <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+              05 / Boutique &amp; Apotecario
             </div>
-            <h2 className="text-white text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Grooming Essentials <span className="text-gold-gradient">de Autor</span>
+            <h2 className="font-editorial-serif text-4xl sm:text-5xl lg:text-6xl font-semibold text-[#F5F2EB] leading-[1.02]">
+              Fórmulas para{" "}
+              <span className="italic font-medium text-[#DFBC6A]">llevar a casa.</span>
             </h2>
           </div>
 
-          <p className="text-[#8E8E93] text-xs sm:text-sm max-w-md">
-            Lleva la calidad de la barbería a tu rutina diaria con nuestras fórmulas premium recomendadas por nuestros master barbers.
-          </p>
+          <button
+            type="button"
+            onClick={goToProductsStore}
+            className="self-start md:self-end group inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#F5F2EB]/18 hover:border-[#C9A24A] text-xs font-semibold uppercase tracking-[0.14em] text-[#F5F2EB] hover:text-[#C9A24A] transition-colors cursor-pointer"
+          >
+            <span>Abrir catálogo completo</span>
+            <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+          </button>
         </div>
 
-        {/* Products Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {PRODUCTS.map((prod, i) => (
-            <motion.div
-              key={prod.id}
-              initial={{ opacity: 0, y: 25 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: i * 0.12 }}
-              whileHover={{ y: -8 }}
-              className="bg-[#141414] rounded-2xl overflow-hidden border border-white/10 hover:border-[#C9A24A]/60 transition-all duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.6)] hover:shadow-[0_20px_40px_rgba(201,162,74,0.18)] flex flex-col justify-between group"
-            >
-              {/* Product Image */}
-              <div className="relative h-60 overflow-hidden bg-black flex items-center justify-center p-4">
-                <ImageWithFallback
-                  src={prod.image}
-                  alt={prod.name}
-                  className="w-full h-full object-cover rounded-xl transform group-hover:scale-108 transition-transform duration-700 ease-out"
-                />
-
-                {/* Badge */}
-                <div className="absolute top-4 left-4 px-2.5 py-1 rounded-md bg-black/70 backdrop-blur-md border border-[#C9A24A]/40 text-[#C9A24A] text-[0.65rem] font-bold tracking-wider uppercase">
-                  {prod.badge}
-                </div>
-
-                <div className="absolute bottom-4 right-4 px-2.5 py-1 rounded-full bg-black/80 backdrop-blur-md border border-white/10 flex items-center gap-1 text-xs text-[#C9A24A] font-bold">
-                  <Star className="w-3 h-3 fill-[#C9A24A]" />
-                  <span>{prod.rating}</span>
-                </div>
-              </div>
-
-              {/* Product Details */}
-              <div className="p-6 flex-1 flex flex-col justify-between">
+        {/* Product Editorial Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {products.slice(0, 6).map((prod, idx) => {
+            const inStock = Number(prod.stock || 0) > 0;
+            return (
+              <motion.article
+                key={prod.id_producto || idx}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{
+                  duration: 0.6,
+                  delay: Math.min(idx * 0.08, 0.25),
+                  ease: EDITORIAL_EASE
+                }}
+                className="group flex flex-col justify-between"
+              >
                 <div>
-                  <span className="text-[#7A7A7A] text-[0.68rem] font-semibold uppercase tracking-wider block mb-1">
-                    {prod.category}
-                  </span>
-                  <h3 className="text-white text-base font-bold mb-2 group-hover:text-[#D4AF37] transition-colors">
-                    {prod.name}
-                  </h3>
-                  <p className="text-[#8E8E93] text-xs leading-relaxed mb-4">
-                    {prod.desc}
-                  </p>
-                </div>
+                  <div className="relative aspect-[4/4.2] rounded-2xl overflow-hidden border border-[#F5F2EB]/10 bg-[#121215] mb-5">
+                    <img
+                      src={prod.imagen_url}
+                      alt={prod.nombre}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src =
+                          "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=800&q=85";
+                      }}
+                      className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#09090B]/70 via-transparent to-transparent" />
 
-                <div>
-                  <div className="text-xl font-extrabold text-[#C9A24A] mb-4">
-                    {prod.price}
+                    <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+                      <span className="px-3 py-1 rounded-full bg-[#09090B]/80 backdrop-blur-md border border-[#F5F2EB]/14 font-editorial-mono text-[0.62rem] uppercase tracking-[0.16em] text-[#DFBC6A]">
+                        {prod.categoria}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#09090B]/80 backdrop-blur-md border border-[#F5F2EB]/14 font-editorial-mono text-[0.6rem] text-[#F5F2EB]/90">
+                        <PackageCheck className="w-3 h-3 text-[#C9A24A]" />
+                        {inStock ? `${prod.stock} disp.` : "Por encargo"}
+                      </span>
+                    </div>
                   </div>
 
-                  <Link
-                    to="/login"
-                    className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-[#C9A24A] text-white hover:text-black border border-white/10 hover:border-[#C9A24A] font-bold text-xs tracking-wider flex items-center justify-center gap-2 transition-all duration-300"
-                  >
-                    <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>SOLICITAR EN MI VISITA</span>
-                  </Link>
+                  <div className="flex items-baseline justify-between gap-4 mb-2">
+                    <h3 className="font-editorial-serif text-2xl font-semibold text-[#F5F2EB] group-hover:text-[#DFBC6A] transition-colors leading-snug">
+                      {prod.nombre}
+                    </h3>
+                    <span className="font-editorial-mono text-base font-semibold text-[#C9A24A] shrink-0">
+                      {formatCOP(prod.precio)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </motion.div>
-          ))}
+
+                <div className="pt-4 mt-3 border-t border-[#F5F2EB]/10 flex items-center justify-between">
+                  <span className="font-editorial-mono text-[0.64rem] uppercase tracking-[0.16em] text-[#A19B90]">
+                    {inStock ? "Entrega inmediata en barbería" : "Consultar disponibilidad"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={goToProductsStore}
+                    className="inline-flex items-center gap-1 font-editorial-mono text-[0.68rem] uppercase tracking-[0.14em] text-[#F5F2EB] group-hover:text-[#C9A24A] transition-colors cursor-pointer"
+                  >
+                    <span>Reservar</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </motion.article>
+            );
+          })}
         </div>
       </div>
     </section>

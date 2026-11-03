@@ -32,6 +32,8 @@ import uploadsRoutes from "./routes/uploads.routes.js";
 import notificationsRoutes from "./routes/notifications.routes.js";
 import suppliesRoutes from "./routes/supplies.routes.js";
 import inventoryStationRoutes from "./routes/inventoryStation.routes.js";
+import specialtiesRoutes from "./routes/specialties.routes.js";
+import publicRoutes from "./routes/public.routes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -144,6 +146,8 @@ app.use("/api/notifications", notificationsRoutes);
 app.use("/api/supplies", suppliesRoutes);
 app.use("/api/abastecimientos", suppliesRoutes);
 app.use("/api/inventory-stations", inventoryStationRoutes);
+app.use("/api/specialties", specialtiesRoutes);
+app.use("/api/public", publicRoutes);
 
 // Ruta no encontrada (404)
 app.use((req, res, next) => {

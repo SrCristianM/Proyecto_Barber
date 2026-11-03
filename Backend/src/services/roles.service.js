@@ -42,8 +42,9 @@ export class RolesService {
     if (!role) {
       throw ApiError.notFound("Rol no encontrado");
     }
-    if ([1, 2, 3, 4].includes(Number(id))) {
-      throw ApiError.badRequest("No se pueden eliminar los roles base del sistema.");
+    const roleName = (role.nombre_rol || "").toLowerCase().trim();
+    if ([1, 2, 3, 4].includes(Number(id)) || roleName === "administrador" || roleName === "admin") {
+      throw ApiError.badRequest("No es posible eliminar el rol de Administrador ni los roles base del sistema.");
     }
     await RolesRepository.delete(id);
     return true;

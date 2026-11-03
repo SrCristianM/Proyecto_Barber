@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "motion/react";
 import confetti from "canvas-confetti";
+import { useSearchHighlight } from "../../admin/shared/hooks/useSearchHighlight";
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -46,7 +47,11 @@ const getLoyaltyBadge = (tier) => {
 };
 
 export default function BarberAgendaPage() {
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString());
+  const [searchParams] = useSearchParams();
+  useSearchHighlight();
+  const [selectedDate, setSelectedDate] = useState(() => {
+    return searchParams.get("fecha") || getLocalDateString();
+  });
   const [agenda, setAgenda] = useState({ slots: [], totalCitas: 0, citasProgramadas: 0 });
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedAppointment, setSelectedAppointment] = useState(null);
@@ -57,6 +62,13 @@ export default function BarberAgendaPage() {
   });
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
+
+  useEffect(() => {
+    const targetFecha = searchParams.get("fecha");
+    if (targetFecha && targetFecha !== selectedDate) {
+      setSelectedDate(targetFecha);
+    }
+  }, [searchParams, selectedDate]);
 
   const loadAgenda = (dateStr) => {
     setLoading(true);
@@ -77,6 +89,19 @@ export default function BarberAgendaPage() {
   useEffect(() => {
     loadAgenda(selectedDate);
   }, [selectedDate]);
+
+  useEffect(() => {
+    const rawTarget = searchParams.get("highlightId") || searchParams.get("citaId");
+    if (!rawTarget || !agenda?.slots?.length) return;
+    const matchDigits = String(rawTarget).match(/\d+/);
+    const numId = matchDigits ? Number(matchDigits[0]) : Number(rawTarget);
+    if (!numId) return;
+
+    const slotWithApt = agenda.slots.find((s) => s.cita && Number(s.cita.id_cita) === numId);
+    if (slotWithApt && slotWithApt.cita && !selectedAppointment) {
+      setSelectedAppointment(slotWithApt.cita);
+    }
+  }, [searchParams, agenda, selectedAppointment]);
 
   useDataSync([SYNC_ENTITIES.APPOINTMENTS, SYNC_ENTITIES.SCHEDULES], () => loadAgenda(selectedDate));
 
@@ -162,20 +187,29 @@ export default function BarberAgendaPage() {
 
   const statusOptions = [
     { value: "all", label: "Todos los horarios" },
-    { value: "ocupados", label: "Solo citas programadas" },
+    { value: "ocupados", label: "Solo turnos con cita" },
     { value: "libres", label: "Solo espacios libres" },
     { value: "Programada", label: "Estado: Programada" },
-    { value: "Completada", label: "Estado: Completada" }
+    { value: "Confirmada", label: "Estado: Confirmada (WhatsApp)" },
+    { value: "Reprogramada", label: "Estado: Reprogramada" },
+    { value: "Completada", label: "Estado: Completada" },
+    { value: "Cancelada por Cliente", label: "Estado: Cancelada por Cliente" }
   ];
 
   const getStatusBadge = (estado) => {
     switch (estado) {
       case "Programada":
         return "bg-[#DFB755]/15 text-[#DFB755] border-[#DFB755]/30";
+      case "Confirmada":
+        return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+      case "Reprogramada":
+        return "bg-amber-500/15 text-amber-500 border-amber-500/30";
       case "Completada":
         return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
       case "Cancelada":
         return "bg-destructive/15 text-destructive border-destructive/30";
+      case "Cancelada por Cliente":
+        return "bg-orange-500/15 text-orange-400 border-orange-500/30 line-through";
       default:
         return "bg-muted text-muted-foreground border-border";
     }
@@ -394,6 +428,9 @@ export default function BarberAgendaPage() {
                     )}
 
                     <motion.div
+                      id={apt ? `card-app-${apt.id_cita}` : `slot-${safeSlotHora.replace(":", "-")}`}
+                      data-highlight-id={apt ? `app-${apt.id_cita}` : `slot-${safeSlotHora.replace(":", "-")}`}
+                      data-appointment-id={apt ? apt.id_cita : undefined}
                       initial={{ opacity: 0, y: 6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}

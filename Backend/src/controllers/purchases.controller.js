@@ -8,7 +8,11 @@ export class PurchasesController {
         supplier: req.query.supplier || req.query.id_proveedor || "all",
         status: req.query.status || "all",
         startDate: req.query.startDate || "",
-        endDate: req.query.endDate || ""
+        endDate: req.query.endDate || "",
+        period: req.query.period || "all",
+        year: req.query.year || "",
+        month: req.query.month || "",
+        date: req.query.date || ""
       };
       const purchases = await PurchasesService.getAllPurchases(filters);
       return ApiResponse.success(res, purchases, "Compras obtenidas exitosamente");

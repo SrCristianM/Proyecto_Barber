@@ -1,11 +1,11 @@
-import { executeQuery, isDatabaseConnected } from "../config/db.js";
+import { executeQuery, isDatabaseConnected, getDatabaseConnection } from "../config/db.js";
 import { mockStore } from "../config/mockStore.js";
 
 export class UsersRepository {
   static async findAll({ search = "", status = "all", role = "all", sortField = "nombre", sortDir = "asc" } = {}) {
     if (isDatabaseConnected()) {
       let sql = `
-        SELECT u.id_usuario, u.nombre, u.apellido, u.documento, u.correo, u.telefono, u.id_rol, u.estado, u.fecha_registro, r.nombre_rol as rol
+        SELECT u.id_usuario, u.nombre, u.apellido, u.documento, u.correo, u.telefono, u.id_rol, u.estado, u.fecha_registro, u.token_invitacion, u.fecha_expiracion_invitacion, u.cuenta_activada, u.eliminado, u.fecha_eliminacion, r.nombre_rol as rol
         FROM usuario u
         JOIN rol r ON u.id_rol = r.id_rol
         WHERE 1=1
@@ -18,9 +18,14 @@ export class UsersRepository {
         params.push(s, s, s, s);
       }
 
-      if (status !== "all") {
-        sql += ` AND u.estado = ?`;
-        params.push(Number(status));
+      if (status === "archived" || status === "2") {
+        sql += ` AND u.eliminado = 1`;
+      } else {
+        sql += ` AND (u.eliminado = 0 OR u.eliminado IS NULL)`;
+        if (status !== "all") {
+          sql += ` AND u.estado = ?`;
+          params.push(Number(status));
+        }
       }
 
       if (role !== "all") {
@@ -75,7 +80,7 @@ export class UsersRepository {
 
     if (isDatabaseConnected()) {
       const sql = `
-        SELECT u.id_usuario, u.nombre, u.apellido, u.documento, u.correo, u.telefono, u.id_rol, u.estado, u.fecha_registro, r.nombre_rol as rol
+        SELECT u.id_usuario, u.nombre, u.apellido, u.documento, u.correo, u.telefono, u.id_rol, u.estado, u.fecha_registro, u.token_invitacion, u.fecha_expiracion_invitacion, u.cuenta_activada, u.eliminado, u.fecha_eliminacion, r.nombre_rol as rol
         FROM usuario u
         JOIN rol r ON u.id_rol = r.id_rol
         WHERE u.id_usuario = ?
@@ -120,8 +125,8 @@ export class UsersRepository {
   static async create(userData) {
     if (isDatabaseConnected()) {
       const sql = `
-        INSERT INTO usuario (nombre, apellido, documento, correo, contrasena, telefono, id_rol, estado)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO usuario (nombre, apellido, documento, correo, contrasena, telefono, id_rol, estado, token_invitacion, fecha_expiracion_invitacion, cuenta_activada)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
       const result = await executeQuery(sql, [
         userData.nombre,
@@ -131,7 +136,10 @@ export class UsersRepository {
         userData.contrasena,
         userData.telefono || null,
         Number(userData.id_rol),
-        userData.estado !== undefined ? Number(userData.estado) : 1
+        userData.estado !== undefined ? Number(userData.estado) : 1,
+        userData.token_invitacion || null,
+        userData.fecha_expiracion_invitacion || null,
+        userData.cuenta_activada !== undefined ? Number(userData.cuenta_activada) : 1
       ]);
       const newUserId = result.insertId;
 
@@ -161,6 +169,9 @@ export class UsersRepository {
       telefono: userData.telefono || null,
       id_rol: Number(userData.id_rol),
       estado: userData.estado !== undefined ? Number(userData.estado) : 1,
+      token_invitacion: userData.token_invitacion || null,
+      fecha_expiracion_invitacion: userData.fecha_expiracion_invitacion || null,
+      cuenta_activada: userData.cuenta_activada !== undefined ? Number(userData.cuenta_activada) : 1,
       fecha_registro: new Date().toISOString().replace("T", " ").substring(0, 19)
     };
     mockStore.usuarios.push(newUser);
@@ -295,6 +306,44 @@ export class UsersRepository {
     return newStatus;
   }
 
+    static async getUserReferences(id) {
+    const userId = Number(id);
+    const refs = [];
+
+    if (isDatabaseConnected()) {
+      try {
+        const clientRows = await executeQuery("SELECT id_cliente FROM cliente WHERE id_usuario = ?", [userId]);
+        if (clientRows && clientRows.length > 0) {
+          const cId = clientRows[0].id_cliente;
+          const [v] = await executeQuery("SELECT count(*) as count FROM venta WHERE id_cliente = ?", [cId]);
+          if (v && v.count > 0) refs.push(`${v.count} venta(s) como cliente`);
+          const [c] = await executeQuery("SELECT count(*) as count FROM cita WHERE id_cliente = ?", [cId]);
+          if (c && c.count > 0) refs.push(`${c.count} cita(s) como cliente`);
+        }
+
+        const barberRows = await executeQuery("SELECT id_barbero FROM barbero WHERE id_usuario = ?", [userId]);
+        if (barberRows && barberRows.length > 0) {
+          const bId = barberRows[0].id_barbero;
+          const [c] = await executeQuery("SELECT count(*) as count FROM cita WHERE id_barbero = ?", [bId]);
+          if (c && c.count > 0) refs.push(`${c.count} cita(s) de barbero`);
+          const [a] = await executeQuery("SELECT count(*) as count FROM abastecimiento WHERE id_barbero = ?", [bId]);
+          if (a && a.count > 0) refs.push(`${a.count} despacho(s) de insumos`);
+        }
+
+        const [uv] = await executeQuery("SELECT count(*) as count FROM venta WHERE id_usuario = ?", [userId]);
+        if (uv && uv.count > 0) refs.push(`${uv.count} venta(s) registrada(s) como cajero/operador`);
+        const [uc] = await executeQuery("SELECT count(*) as count FROM compra WHERE id_usuario = ?", [userId]);
+        if (uc && uc.count > 0) refs.push(`${uc.count} compra(s) registrada(s)`);
+        const [ua] = await executeQuery("SELECT count(*) as count FROM abastecimiento WHERE id_usuario = ?", [userId]);
+        if (ua && ua.count > 0) refs.push(`${ua.count} abastecimiento(s) registrado(s)`);
+      } catch (err) {
+        // En caso de error en conteo, continuar
+      }
+    }
+
+    return refs;
+  }
+
   static async delete(id) {
     const userId = Number(id);
 
@@ -313,6 +362,240 @@ export class UsersRepository {
     mockStore.barberos = mockStore.barberos.filter((b) => b.id_usuario !== userId);
     mockStore.clientes = mockStore.clientes.filter((c) => c.id_usuario !== userId);
     mockStore.saveToFile();
+    return true;
+  }
+
+  static async archive(id) {
+    const userId = Number(id);
+
+    if (isDatabaseConnected()) {
+      const sql = `
+        UPDATE usuario
+        SET eliminado = 1,
+            estado = 0,
+            fecha_eliminacion = NOW(),
+            token_invitacion = NULL,
+            fecha_expiracion_invitacion = NULL
+        WHERE id_usuario = ?
+      `;
+      await executeQuery(sql, [userId]);
+      await executeQuery("UPDATE cliente SET estado = 0 WHERE id_usuario = ?", [userId]);
+      await executeQuery("UPDATE barbero SET estado = 0 WHERE id_usuario = ?", [userId]);
+      return true;
+    }
+
+    const user = mockStore.usuarios.find((u) => u.id_usuario === userId);
+    if (user) {
+      user.eliminado = 1;
+      user.estado = 0;
+      user.fecha_eliminacion = new Date().toISOString();
+      user.token_invitacion = null;
+      user.fecha_expiracion_invitacion = null;
+      const cl = mockStore.clientes?.find((c) => c.id_usuario === userId);
+      if (cl) cl.estado = 0;
+      const ba = mockStore.barberos?.find((b) => b.id_usuario === userId);
+      if (ba) ba.estado = 0;
+      mockStore.saveToFile();
+    }
+    return true;
+  }
+
+  static async forceDeleteCascade(id) {
+    const userId = Number(id);
+
+    if (isDatabaseConnected()) {
+      const pool = await getDatabaseConnection();
+      const conn = await pool.getConnection();
+
+      try {
+        await conn.beginTransaction();
+
+        // 1. Manejo si está vinculado como Cliente
+        const [clientRows] = await conn.execute(
+          "SELECT id_cliente FROM cliente WHERE id_usuario = ?",
+          [userId]
+        );
+        for (const c of clientRows) {
+          const clientId = c.id_cliente;
+          // Eliminar detalles de venta del cliente
+          await conn.execute(
+            "DELETE FROM venta_detalle WHERE id_venta IN (SELECT id_venta FROM venta WHERE id_cliente = ?)",
+            [clientId]
+          );
+          // Eliminar ventas del cliente
+          await conn.execute("DELETE FROM venta WHERE id_cliente = ?", [clientId]);
+
+          // Desvincular ventas asociadas a citas del cliente
+          await conn.execute(
+            "UPDATE venta SET id_cita = NULL WHERE id_cita IN (SELECT id_cita FROM cita WHERE id_cliente = ?)",
+            [clientId]
+          );
+          // Eliminar detalles de citas del cliente
+          await conn.execute(
+            "DELETE FROM cita_detalle WHERE id_cita IN (SELECT id_cita FROM cita WHERE id_cliente = ?)",
+            [clientId]
+          );
+          // Eliminar citas del cliente
+          await conn.execute("DELETE FROM cita WHERE id_cliente = ?", [clientId]);
+        }
+        await conn.execute("DELETE FROM cliente WHERE id_usuario = ?", [userId]);
+
+        // 2. Manejo si está vinculado como Barbero
+        const [barberRows] = await conn.execute(
+          "SELECT id_barbero FROM barbero WHERE id_usuario = ?",
+          [userId]
+        );
+        for (const b of barberRows) {
+          const barberId = b.id_barbero;
+          // Eliminar detalles de abastecimiento del barbero
+          await conn.execute(
+            "DELETE FROM abastecimiento_detalle WHERE id_abastecimiento IN (SELECT id_abastecimiento FROM abastecimiento WHERE id_barbero = ?)",
+            [barberId]
+          );
+          // Eliminar abastecimientos del barbero
+          await conn.execute("DELETE FROM abastecimiento WHERE id_barbero = ?", [barberId]);
+
+          // Desvincular ventas asociadas a citas del barbero
+          await conn.execute(
+            "UPDATE venta SET id_cita = NULL WHERE id_cita IN (SELECT id_cita FROM cita WHERE id_barbero = ?)",
+            [barberId]
+          );
+          // Eliminar detalles de citas del barbero
+          await conn.execute(
+            "DELETE FROM cita_detalle WHERE id_cita IN (SELECT id_cita FROM cita WHERE id_barbero = ?)",
+            [barberId]
+          );
+          // Eliminar citas del barbero
+          await conn.execute("DELETE FROM cita WHERE id_barbero = ?", [barberId]);
+
+          // Eliminar tablas secundarias del barbero
+          await conn.execute("DELETE FROM estacion_barbero WHERE id_barbero = ?", [barberId]);
+          await conn.execute("DELETE FROM historial_reposicion WHERE id_barbero = ?", [barberId]);
+          await conn.execute("DELETE FROM novedad_horario WHERE id_barbero = ?", [barberId]);
+          await conn.execute("DELETE FROM horario WHERE id_barbero = ?", [barberId]);
+        }
+        await conn.execute("DELETE FROM barbero WHERE id_usuario = ?", [userId]);
+
+        // 3. Registros donde el usuario fue operador/cajero directo
+        await conn.execute(
+          "DELETE FROM venta_detalle WHERE id_venta IN (SELECT id_venta FROM venta WHERE id_usuario = ?)",
+          [userId]
+        );
+        await conn.execute("DELETE FROM venta WHERE id_usuario = ?", [userId]);
+
+        await conn.execute(
+          "DELETE FROM detalle_compra WHERE id_compra IN (SELECT id_compra FROM compra WHERE id_usuario = ?)",
+          [userId]
+        );
+        await conn.execute("DELETE FROM compra WHERE id_usuario = ?", [userId]);
+
+        await conn.execute(
+          "DELETE FROM abastecimiento_detalle WHERE id_abastecimiento IN (SELECT id_abastecimiento FROM abastecimiento WHERE id_usuario = ?)",
+          [userId]
+        );
+        await conn.execute("DELETE FROM abastecimiento WHERE id_usuario = ?", [userId]);
+
+        await conn.execute("DELETE FROM bitacora_acceso WHERE id_usuario = ?", [userId]);
+
+        // 4. Eliminar el usuario definitivamente
+        await conn.execute("DELETE FROM usuario WHERE id_usuario = ?", [userId]);
+
+        await conn.commit();
+        return true;
+      } catch (err) {
+        await conn.rollback();
+        throw err;
+      } finally {
+        conn.release();
+      }
+    }
+
+    // Mock fallback
+    const client = mockStore.clientes?.find((c) => c.id_usuario === userId);
+    if (client) {
+      const cId = client.id_cliente;
+      mockStore.ventas = (mockStore.ventas || []).filter((v) => v.id_cliente !== cId && v.id_usuario !== userId);
+      mockStore.citas = (mockStore.citas || []).filter((c) => c.id_cliente !== cId);
+      mockStore.clientes = (mockStore.clientes || []).filter((c) => c.id_usuario !== userId);
+    }
+    const barber = mockStore.barberos?.find((b) => b.id_usuario === userId);
+    if (barber) {
+      const bId = barber.id_barbero;
+      mockStore.citas = (mockStore.citas || []).filter((c) => c.id_barbero !== bId);
+      mockStore.abastecimientos = (mockStore.abastecimientos || []).filter((a) => a.id_barbero !== bId);
+      mockStore.barberos = (mockStore.barberos || []).filter((b) => b.id_usuario !== userId);
+    }
+    mockStore.usuarios = (mockStore.usuarios || []).filter((u) => u.id_usuario !== userId);
+    mockStore.saveToFile();
+    return true;
+  }
+  static async findByInvitationToken(token) {
+    if (!token) return null;
+    const cleanToken = token.trim();
+
+    if (isDatabaseConnected()) {
+      const sql = `
+        SELECT u.id_usuario, u.nombre, u.apellido, u.documento, u.correo, u.telefono, u.id_rol, u.estado,
+               u.token_invitacion, u.fecha_expiracion_invitacion, u.cuenta_activada, r.nombre_rol as rol
+        FROM usuario u
+        JOIN rol r ON u.id_rol = r.id_rol
+        WHERE u.token_invitacion = ?
+        LIMIT 1
+      `;
+      const rows = await executeQuery(sql, [cleanToken]);
+      return rows && rows.length > 0 ? rows[0] : null;
+    }
+
+    const user = mockStore.usuarios.find((u) => u.token_invitacion === cleanToken);
+    if (!user) return null;
+    const roleObj = mockStore.roles.find((r) => r.id_rol === user.id_rol);
+    const { contrasena, ...safe } = user;
+    return { ...safe, rol: roleObj ? roleObj.nombre_rol : "Sin Rol" };
+  }
+
+  static async updateInvitation(id, token, expirationDate) {
+    const userId = Number(id);
+    if (isDatabaseConnected()) {
+      const sql = `
+        UPDATE usuario
+        SET token_invitacion = ?, fecha_expiracion_invitacion = ?, cuenta_activada = 0
+        WHERE id_usuario = ?
+      `;
+      await executeQuery(sql, [token, expirationDate, userId]);
+      return true;
+    }
+
+    const user = mockStore.usuarios.find((u) => u.id_usuario === userId);
+    if (user) {
+      user.token_invitacion = token;
+      user.fecha_expiracion_invitacion = expirationDate;
+      user.cuenta_activada = 0;
+      mockStore.saveToFile();
+    }
+    return true;
+  }
+
+  static async activateAccount(id, hashedPassword) {
+    const userId = Number(id);
+    if (isDatabaseConnected()) {
+      const sql = `
+        UPDATE usuario
+        SET contrasena = ?, token_invitacion = NULL, fecha_expiracion_invitacion = NULL, cuenta_activada = 1, estado = 1
+        WHERE id_usuario = ?
+      `;
+      await executeQuery(sql, [hashedPassword, userId]);
+      return true;
+    }
+
+    const user = mockStore.usuarios.find((u) => u.id_usuario === userId);
+    if (user) {
+      user.contrasena = hashedPassword;
+      user.token_invitacion = null;
+      user.fecha_expiracion_invitacion = null;
+      user.cuenta_activada = 1;
+      user.estado = 1;
+      mockStore.saveToFile();
+    }
     return true;
   }
 }

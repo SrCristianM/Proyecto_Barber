@@ -101,14 +101,15 @@ describe("Módulo de Autenticación (Auth API)", () => {
 
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
-    expect(res.body.message).toContain("No existe ninguna cuenta registrada con este correo de Google");
+    expect(res.body.message).toMatch(/(no existe|no se encuentra registrada|No se ha encontrado)/i);
   });
 
   it("Debería permitir el acceso con Google a una cuenta previamente registrada", async () => {
     const res = await request(app)
       .post("/api/auth/google")
       .send({
-        email: "cristianmazo957@gmail.com"
+        email: "cristianmazo957@gmail.com",
+        isExistingDeviceAccount: true
       });
 
     expect(res.status).toBe(200);

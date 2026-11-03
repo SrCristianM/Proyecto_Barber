@@ -19,7 +19,7 @@ import {
   getWarehouseMovements
 } from "../services/stationService.js";
 
-import { useDataSync, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
+import { notifyDataChange, useDataSync, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
 import { createNotification } from "../../../../shared/services/notificationService";
 
 import { getBarbers } from "../../barbers/services/barbersService.js";
@@ -176,6 +176,9 @@ export function useStationSupplies(initialBarberId = "all") {
       setShowRestockConfirmModal(false);
       setSelectedStationItem(null);
       await loadAllData();
+      notifyDataChange(SYNC_ENTITIES.SUPPLIES, res);
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES, res);
+      notifyDataChange(SYNC_ENTITIES.WAREHOUSE_ITEMS, res);
       return res;
     } catch (err) {
       toast.error(err.message || "Error al aprobar la reposición en bodega");
@@ -192,6 +195,9 @@ export function useStationSupplies(initialBarberId = "all") {
       toast.success("Insumo asignado exitosamente a la estación del barbero");
       setShowAssignModal(false);
       await loadAllData();
+      notifyDataChange(SYNC_ENTITIES.SUPPLIES, payload);
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES, payload);
+      notifyDataChange(SYNC_ENTITIES.WAREHOUSE_ITEMS, payload);
       return true;
     } catch (err) {
       toast.error(err.message || "No se pudo asignar el insumo a la estación");
@@ -207,6 +213,7 @@ export function useStationSupplies(initialBarberId = "all") {
       await removeStationItem(idEstacionInsumo);
       toast.success("Insumo retirado de la estación");
       await loadAllData();
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES, idEstacionInsumo);
       return true;
     } catch (err) {
       toast.error(err.message || "Error al retirar el insumo");
@@ -226,6 +233,8 @@ export function useStationSupplies(initialBarberId = "all") {
       toast.success(`Entrada registrada. Stock en bodega incrementado correctamente (+${entryData.cantidad_ingresada})`);
       setShowStockEntryModal(false);
       await loadAllData();
+      notifyDataChange(SYNC_ENTITIES.WAREHOUSE_ITEMS, res);
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES, res);
       return res;
     } catch (err) {
       toast.error(err.message || "Error al ingresar mercancía del proveedor");
@@ -248,6 +257,8 @@ export function useStationSupplies(initialBarberId = "all") {
       setShowWarehouseModal(false);
       setSelectedWarehouseItem(null);
       await loadAllData();
+      notifyDataChange(SYNC_ENTITIES.WAREHOUSE_ITEMS, itemData);
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES, itemData);
       return true;
     } catch (err) {
       toast.error(err.message || "Error al guardar insumo en bodega");
@@ -296,6 +307,8 @@ export function useStationSupplies(initialBarberId = "all") {
       const res = await cancelStockEntry(idEntrada, motivo);
       toast.success("Entrada de mercancía anulada correctamente. Stock revertido en bodega general.");
       await loadAllData();
+      notifyDataChange(SYNC_ENTITIES.WAREHOUSE_ITEMS, res);
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES, res);
       return res;
     } catch (err) {
       toast.error(err.message || "Error al anular la entrada de mercancía");

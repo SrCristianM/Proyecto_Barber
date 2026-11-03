@@ -12,6 +12,7 @@ import { getSuppliers } from "../../suppliers/services/suppliersService";
 import { getProducts } from "../../products/services/productsService";
 import { getCurrentUser } from "../../../auth/services/authService";
 import { notifyDataChange, useDataSync, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
+import { createNotification } from "../../../../shared/services/notificationService";
 import { getLocalDateString } from "../../../../shared/utils/dateUtils";
 
 // Mantenemos constantes exportadas vacías por retrocompatibilidad segura
@@ -90,6 +91,10 @@ export function usePurchases() {
   const [supplierFilter, setSupplierFilter] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [periodFilter, setPeriodFilter] = useState("all"); // 'all' | 'day' | 'week' | 'month' | 'year'
+  const [yearFilter, setYearFilter] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
   const [viewMode, setViewMode] = useState("table"); // 'table' | 'cards'
   const [sortField, setSortField] = useState("fecha");
   const [sortDir, setSortDir] = useState("desc");
@@ -168,6 +173,10 @@ export function usePurchases() {
     }
   };
 
+  const todayStr = getLocalDateString();
+  const currentYear = todayStr.substring(0, 4);
+  const currentMonth = todayStr.substring(5, 7);
+
   const filteredPurchases = purchases
     .filter((purchase) => {
       const search = searchTerm.toLowerCase().trim();
@@ -194,7 +203,39 @@ export function usePurchases() {
         matchesDate = matchesDate && (purchase.fecha || "").substring(0, 10) <= endDate;
       }
 
-      return matchesSearch && matchesStatus && matchesSupplier && matchesDate;
+      let matchesPeriod = true;
+      const rawDate = (purchase.fecha || "").toString();
+      const cleanPurchaseDate = rawDate.includes(" ")
+        ? rawDate.split(" ")[0]
+        : rawDate.split("T")[0];
+
+      if (periodFilter === "day") {
+        const targetDate = dateFilter || todayStr;
+        matchesPeriod = cleanPurchaseDate === targetDate;
+      } else if (periodFilter === "week") {
+        const targetDate = dateFilter || todayStr;
+        const d = new Date(targetDate + "T12:00:00");
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        const mon = new Date(d); mon.setDate(d.getDate() + diff);
+        const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+        const monStr = mon.toISOString().split("T")[0];
+        const sunStr = sun.toISOString().split("T")[0];
+        matchesPeriod = cleanPurchaseDate >= monStr && cleanPurchaseDate <= sunStr;
+      } else if (periodFilter === "month") {
+        const targetYear = yearFilter && yearFilter !== "all" ? yearFilter : currentYear;
+        const targetMonth = monthFilter && monthFilter !== "all" ? String(monthFilter).padStart(2, "0") : currentMonth;
+        matchesPeriod = cleanPurchaseDate.startsWith(`${targetYear}-${targetMonth}`);
+      } else if (periodFilter === "year" || (yearFilter && yearFilter !== "all")) {
+        const targetYear = yearFilter && yearFilter !== "all" ? yearFilter : currentYear;
+        if (!cleanPurchaseDate.startsWith(targetYear)) {
+          matchesPeriod = false;
+        } else if (monthFilter && monthFilter !== "all") {
+          matchesPeriod = cleanPurchaseDate.substring(5, 7) === String(monthFilter).padStart(2, "0");
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesSupplier && matchesDate && matchesPeriod;
     })
     .sort((a, b) => {
       if (sortField === "total") {
@@ -212,7 +253,11 @@ export function usePurchases() {
     statusFilter !== "all" ||
     supplierFilter !== "all" ||
     startDate !== "" ||
-    endDate !== "";
+    endDate !== "" ||
+    periodFilter !== "all" ||
+    (yearFilter !== "" && yearFilter !== "all") ||
+    (monthFilter !== "" && monthFilter !== "all") ||
+    dateFilter !== "";
 
   const resetFilters = () => {
     setSearchTerm("");
@@ -220,6 +265,10 @@ export function usePurchases() {
     setSupplierFilter("all");
     setStartDate("");
     setEndDate("");
+    setPeriodFilter("all");
+    setYearFilter("all");
+    setMonthFilter("all");
+    setDateFilter("");
   };
 
   const resetForm = () => setFormData(emptyForm());
@@ -367,6 +416,17 @@ export function usePurchases() {
       setPurchases([newPurchase, ...purchases]);
       setShowCreateModal(false);
       resetForm();
+
+      try {
+        createNotification({
+          type: "stock",
+          title: "Compra a proveedor registrada",
+          description: `Orden #${nextCompraId} registrada con ${newPurchase.proveedor_nombre} por $${Number(newPurchase.total).toLocaleString("es-CO")}.`,
+          targetRole: [1, 2],
+          route: "/dashboard/purchases"
+        });
+      } catch (_) {}
+
       notifyDataChange(SYNC_ENTITIES.PURCHASES);
       notifyDataChange(SYNC_ENTITIES.PRODUCTS);
       toast.success("Compra registrada y stock actualizado exitosamente.");
@@ -536,16 +596,33 @@ export function usePurchases() {
     setShowCancelModal(true);
   };
 
-  // Stats
+  // Stats Con Métricas 100% Reales
+  const activeFilteredPurchases = filteredPurchases.filter((p) => p.estado === "Registrada");
+  const totalPeriod = activeFilteredPurchases.reduce((sum, p) => sum + Number(p.total || 0), 0);
+  const countRegistradas = activeFilteredPurchases.length;
+  const averagePurchase = countRegistradas ? Math.round(totalPeriod / countRegistradas) : 0;
+  const countAnuladas = filteredPurchases.filter((p) => p.estado === "Anulada").length;
+
   const activePurchases = purchases.filter((p) => p.estado === "Registrada");
-  const todayStr = getLocalDateString();
   const totalToday = activePurchases
     .filter((p) => (p.fecha || "").startsWith(todayStr))
     .reduce((sum, p) => sum + Number(p.total), 0);
-  const totalMonth = activePurchases.reduce((sum, p) => sum + Number(p.total), 0);
-  const averagePurchase = activePurchases.length ? Math.round(totalMonth / activePurchases.length) : 0;
-  const countRegistradas = activePurchases.length;
-  const countAnuladas = purchases.filter((p) => p.estado === "Anulada").length;
+  const currentYm = `${currentYear}-${currentMonth}`;
+  const totalMonth = activePurchases
+    .filter((p) => (p.fecha || "").startsWith(currentYm))
+    .reduce((sum, p) => sum + Number(p.total), 0);
+  const totalYear = activePurchases
+    .filter((p) => (p.fecha || "").startsWith(currentYear))
+    .reduce((sum, p) => sum + Number(p.total), 0);
+
+  const availableYears = Array.from(
+    new Set([
+      String(Number(currentYear) + 1),
+      currentYear,
+      String(Number(currentYear) - 1),
+      ...purchases.map((p) => p.fecha && String(p.fecha).substring(0, 4)).filter(Boolean)
+    ])
+  ).sort((a, b) => Number(b) - Number(a));
 
   return {
     purchases,
@@ -563,6 +640,15 @@ export function usePurchases() {
     setStartDate,
     endDate,
     setEndDate,
+    periodFilter,
+    setPeriodFilter,
+    yearFilter,
+    setYearFilter,
+    monthFilter,
+    setMonthFilter,
+    dateFilter,
+    setDateFilter,
+    availableYears,
     hasActiveFilters,
     resetFilters,
     viewMode,
@@ -571,8 +657,10 @@ export function usePurchases() {
     sortDir,
     handleSort,
     filteredPurchases,
+    totalPeriod,
     totalToday,
     totalMonth,
+    totalYear,
     averagePurchase,
     countRegistradas,
     countAnuladas,

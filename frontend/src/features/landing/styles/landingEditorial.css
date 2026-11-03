@@ -1,0 +1,113 @@
+/* ==========================================================================
+   TU TURNO BARBERÍA — ATELIER NOCTURNO EDITORIAL SYSTEM
+   Scoped exclusively to .landing-editorial so dashboard/portal themes
+   remain 100% untouched.
+   ========================================================================== */
+
+.landing-editorial {
+  --landing-bg: #09090B;
+  --landing-bg-alt: #0E0E11;
+  --landing-bg-warm: #12110E;
+  --landing-surface: #141417;
+  --landing-ink: #F5F2EB;
+  --landing-ink-muted: #A19B90;
+  --landing-ink-subtle: #6E6960;
+  --landing-brass: #C9A24A;
+  --landing-brass-soft: #DFBC6A;
+  --landing-hairline: rgba(245, 242, 235, 0.09);
+  --landing-hairline-strong: rgba(245, 242, 235, 0.16);
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  background-color: var(--landing-bg);
+  color: var(--landing-ink);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  selection-background-color: rgba(201, 162, 74, 0.28);
+}
+
+.landing-editorial ::selection {
+  background: rgba(201, 162, 74, 0.3);
+  color: #F5F2EB;
+}
+
+.font-editorial-serif {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  letter-spacing: -0.022em;
+}
+
+.font-editorial-sans {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-editorial-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums-editorial {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural grain — ultra-low opacity for tactile editorial depth */
+.landing-grain-overlay {
+  background-image: radial-gradient(rgba(245, 242, 235, 0.055) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Hairline architectural dividers */
+.hairline-t {
+  border-top: 1px solid var(--landing-hairline);
+}
+
+.hairline-b {
+  border-bottom: 1px solid var(--landing-hairline);
+}
+
+.hairline-y {
+  border-top: 1px solid var(--landing-hairline);
+  border-bottom: 1px solid var(--landing-hairline);
+}
+
+/* Smooth anchor offsets for fixed editorial header */
+.landing-editorial section[id],
+.landing-editorial footer[id] {
+  scroll-margin-top: 84px;
+}
+
+/* Unidirectional compositor-thread marquee — never brakes or reverses on scroll */
+@keyframes landingMarqueeFlow {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.landing-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  animation: landingMarqueeFlow 34s linear infinite;
+}
+
+.landing-marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+
+/* Reduced motion accessibility contract */
+@media (prefers-reduced-motion: reduce) {
+  .landing-editorial *,
+  .landing-editorial *::before,
+  .landing-editorial *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+}

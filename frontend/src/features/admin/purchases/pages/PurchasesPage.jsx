@@ -5,6 +5,7 @@ import confetti from "canvas-confetti";
 import { motion } from "motion/react";
 import { usePurchases } from "../hooks/usePurchases";
 import { useSearchHighlight } from "../../shared/hooks/useSearchHighlight";
+import FinancialPeriodFilter from "../../shared/components/FinancialPeriodFilter";
 import PurchasesStats from "../components/PurchasesStats";
 import PurchaseCard from "../components/PurchaseCard";
 import PurchasesTable from "../components/PurchasesTable";
@@ -37,6 +38,15 @@ export default function PurchasesPage() {
     setStartDate,
     endDate,
     setEndDate,
+    periodFilter,
+    setPeriodFilter,
+    yearFilter,
+    setYearFilter,
+    monthFilter,
+    setMonthFilter,
+    dateFilter,
+    setDateFilter,
+    availableYears,
     hasActiveFilters,
     resetFilters,
     viewMode,
@@ -45,8 +55,10 @@ export default function PurchasesPage() {
     sortDir,
     handleSort,
     filteredPurchases,
+    totalPeriod,
     totalToday,
     totalMonth,
+    totalYear,
     averagePurchase,
     countRegistradas,
     countAnuladas,
@@ -180,19 +192,37 @@ export default function PurchasesPage() {
         )}
       </div>
 
-      {/* Tarjetas de estadísticas */}
+      {/* Filtro Temporal y Selector de Año */}
+      <FinancialPeriodFilter
+        period={periodFilter}
+        onPeriodChange={setPeriodFilter}
+        year={yearFilter}
+        onYearChange={setYearFilter}
+        month={monthFilter}
+        onMonthChange={setMonthFilter}
+        date={dateFilter}
+        onDateChange={setDateFilter}
+        onReset={resetFilters}
+        availableYears={availableYears}
+        title="Filtro de Compras e Inversión"
+      />
+
+      {/* Tarjetas de estadísticas con datos 100% reales */}
       <PurchasesStats
+        totalPeriod={totalPeriod}
         totalToday={totalToday}
         totalMonth={totalMonth}
+        totalYear={totalYear}
         averagePurchase={averagePurchase}
         countRegistradas={countRegistradas}
         countAnuladas={countAnuladas}
+        periodFilter={periodFilter}
       />
 
       {/* Contenedor Principal */}
       <div className="bg-card border border-border rounded-xl p-3 sm:p-5 shadow-xs">
         {/* Barra de Filtros Estandarizada */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
+        <div className="relative z-20 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 mb-6">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             {/* SearchBar */}
             <SearchBar
@@ -220,7 +250,7 @@ export default function PurchasesPage() {
               options={supplierOptions}
               placeholder="Todos los proveedores"
               icon={<Building2 className="h-3.5 w-3.5" />}
-              className="min-w-[170px]"
+              className="w-full sm:w-auto min-w-[170px]"
             />
 
             {/* DateRangeFilter */}
@@ -246,12 +276,12 @@ export default function PurchasesPage() {
           </div>
 
           {/* Botón Exportar y Selector de Vista Universal */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
             <ViewModeToggle viewMode={viewMode || "table"} onChange={setViewMode} />
 
             <button
               onClick={handleExport}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-background border border-border rounded-lg hover:bg-accent transition-colors text-foreground text-xs font-medium cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-background border border-border rounded-lg hover:bg-accent transition-colors text-foreground text-xs font-medium cursor-pointer h-10"
             >
               <Download className="h-3.5 w-3.5" />
               Exportar

@@ -9,7 +9,11 @@ export class SalesController {
         client: req.query.client || "all",
         status: req.query.status || "all",
         startDate: req.query.startDate || "",
-        endDate: req.query.endDate || ""
+        endDate: req.query.endDate || "",
+        period: req.query.period || "all",
+        year: req.query.year || "",
+        month: req.query.month || "",
+        date: req.query.date || ""
       };
 
       // Si es un cliente en su propio portal (mis-compras)

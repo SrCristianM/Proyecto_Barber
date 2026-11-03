@@ -9,11 +9,42 @@ import {
 } from "../../../../shared/services/notificationService.js";
 import { getCurrentUser } from "../../../auth/services/authService.js";
 
-/** Devuelve texto legible para el tiempo relativo */
+/**
+ * Parsea de manera segura cualquier formato de fecha (ISO UTC, DATETIME de BD o fecha simple)
+ * garantizando que las fechas en la zona horaria de Colombia nunca se desfasen por UTC parsing.
+ */
+export function parseNotificationDate(date) {
+  if (!date) return null;
+  if (date instanceof Date) return isNaN(date.getTime()) ? null : date;
+  const str = String(date).trim();
+  // Si ya tiene timezone Z o offset (+/-HH:mm)
+  if (/Z|[+-]\d{2}:\d{2}$/i.test(str)) {
+    const d = new Date(str);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  // Si es YYYY-MM-DD HH:mm:ss o con T
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?/.test(str)) {
+    const clean = str.replace(" ", "T");
+    const full = clean.length === 16 ? clean + ":00" : clean.substring(0, 19);
+    const d = new Date(full);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  // Si es solo YYYY-MM-DD (ej: "2026-11-02")
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const parts = str.split("-").map(Number);
+    if (parts.length === 3) {
+      return new Date(parts[0], parts[1] - 1, parts[2], 9, 0, 0);
+    }
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 /** Devuelve texto legible para el tiempo relativo */
 export function timeAgo(date) {
   if (!date) return "Reciente";
-  const d = date instanceof Date ? date : new Date(date);
+  const d = parseNotificationDate(date);
+  if (!d) return "Reciente";
   const seconds = Math.floor((Date.now() - d.getTime()) / 1000);
   if (isNaN(seconds) || seconds < 60) return "Hace un momento";
   const minutes = Math.floor(seconds / 60);
@@ -27,8 +58,8 @@ export function timeAgo(date) {
 /** Devuelve la fecha y hora exacta en la zona horaria local del usuario */
 export function formatExactDateTime(date) {
   if (!date) return "";
-  const d = date instanceof Date ? date : new Date(date);
-  if (isNaN(d.getTime())) return "";
+  const d = parseNotificationDate(date);
+  if (!d) return "";
 
   const now = new Date();
   const isToday =

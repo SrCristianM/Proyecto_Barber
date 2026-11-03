@@ -7,7 +7,7 @@
  */
 
 import { getCurrentUser, getStoredUsers, saveStoredUsers, updateUserProfile as authUpdateUserProfile } from "../../auth/services/authService.js";
-import { getAppointments, createAppointment as apiCreateAppointment, updateAppointmentStatus as apiUpdateAppointmentStatus } from "../../admin/appointments/services/appointmentsService.js";
+import { getAppointments, createAppointment as apiCreateAppointment, updateAppointment as apiUpdateAppointment, updateAppointmentStatus as apiUpdateAppointmentStatus } from "../../admin/appointments/services/appointmentsService.js";
 import { createSale as apiCreateSale } from "../../admin/sales/services/salesService.js";
 import { createNotification } from "../../../shared/services/notificationService.js";
 import { notifyDataChange, SYNC_ENTITIES } from "../../../shared/services/dataSyncService.js";
@@ -172,7 +172,7 @@ export async function syncCatalogsFromApi() {
       getBarbers(),
       getSchedules(),
       getProducts(),
-      getAppointments()
+      getCurrentUser() ? getAppointments() : Promise.resolve(null)
     ]);
     if (servRes.status === "fulfilled" && Array.isArray(servRes.value)) {
       save(STORAGE_KEYS.SERVICES, servRes.value);
@@ -892,7 +892,7 @@ export function getAvailableSlots(id_barbero, isoDate) {
       (a) =>
         Number(a.id_barbero) === Number(id_barbero) &&
         a.fecha === isoDate &&
-        a.estado !== "Cancelada"
+        !["Cancelada", "Cancelada por Cliente"].includes(a.estado)
     )
     .map((a) => a.hora.substring(0, 5));
 
@@ -1038,7 +1038,7 @@ export function getBarberWorkingDays(id_barbero) {
 /**
  * Agenda una nueva cita para el cliente actual.
  */
-export function bookAppointment({ id_barbero, id_servicio = null, id_paquete = null, nombre_item, fecha, hora, precio, notas = "" }) {
+export function bookAppointment({ id_barbero, id_servicio = null, id_paquete = null, nombre_item, fecha, hora, precio, notas = "", autoriza_whatsapp = 1 }) {
   const client = getCurrentClientProfile();
   if (!client) return { success: false, error: "Debes iniciar sesión para agendar una cita." };
 
@@ -1050,7 +1050,7 @@ export function bookAppointment({ id_barbero, id_servicio = null, id_paquete = n
       Number(a.id_barbero) === Number(id_barbero) &&
       a.fecha === fecha &&
       a.hora.substring(0, 5) === hora.substring(0, 5) &&
-      a.estado !== "Cancelada"
+      !["Cancelada", "Cancelada por Cliente"].includes(a.estado)
   );
 
   if (isSlotTaken) {
@@ -1069,6 +1069,8 @@ export function bookAppointment({ id_barbero, id_servicio = null, id_paquete = n
     cliente_correo: client.correo || "",
     cliente_direccion: client.direccion || "",
     cliente_fidelidad: client.nivel_fidelidad || "Nuevo",
+    autoriza_whatsapp: autoriza_whatsapp !== 0 && autoriza_whatsapp !== false ? 1 : 0,
+    recordatorio_whatsapp_enviado: 0,
     id_barbero: Number(id_barbero),
     id_servicio: id_servicio ? Number(id_servicio) : null,
     id_paquete: id_paquete ? Number(id_paquete) : null,
@@ -1160,7 +1162,7 @@ export function rescheduleAppointment(id_cita, { nuevaFecha, nuevaHora }) {
       a.id_barbero === apt.id_barbero &&
       a.fecha === nuevaFecha &&
       a.hora.substring(0, 5) === nuevaHora.substring(0, 5) &&
-      a.estado !== "Cancelada"
+      !["Cancelada", "Cancelada por Cliente"].includes(a.estado)
   );
 
   if (isTaken) {
@@ -1206,6 +1208,14 @@ export function rescheduleAppointment(id_cita, { nuevaFecha, nuevaHora }) {
     console.warn("[ClientStorage] Error al despachar notificación de reprogramación:", err);
   }
 
+  apiUpdateAppointment(id_cita, {
+    fecha: nuevaFecha,
+    hora: nuevaHora.length === 5 ? `${nuevaHora}:00` : nuevaHora,
+    estado: "Reprogramada"
+  }).catch((err) => {
+    console.warn("[ClientStorage] Cita reprogramada localmente (API fallback):", err.message);
+  });
+
   notifyDataChange(SYNC_ENTITIES.APPOINTMENTS);
   return { success: true, appointment: allAppointments[aptIndex] };
 }
@@ -1223,7 +1233,7 @@ export function cancelAppointment(id_cita, motivo = "Cancelada por el cliente") 
 
   allAppointments[aptIndex] = {
     ...allAppointments[aptIndex],
-    estado: "Cancelada",
+    estado: "Cancelada por Cliente",
     motivo_cancelacion: motivo
   };
 
@@ -1260,7 +1270,7 @@ export function cancelAppointment(id_cita, motivo = "Cancelada por el cliente") 
     console.warn("[ClientStorage] Error despachando cancelación:", err);
   }
 
-  apiUpdateAppointmentStatus(id_cita, "Cancelada").catch((err) => {
+  apiUpdateAppointmentStatus(id_cita, "Cancelada por Cliente").catch((err) => {
     console.warn("[ClientStorage] Cita cancelada localmente (API fallback):", err.message);
   });
 
@@ -1710,11 +1720,58 @@ export function saveClientReview(reviewData) {
     route: "/dashboard/barbers"
   });
 
+  // Notificar al sistema para sincronización en tiempo real (ahora y a futuro)
+  if (typeof window !== "undefined") {
+    try {
+      window.dispatchEvent(new CustomEvent("tu_turno_review_saved", { detail: { newRating: newAvgRating, totalReviews: newTotalReviews } }));
+      window.dispatchEvent(new Event("barber_data_changed"));
+    } catch {}
+  }
+
   return {
     success: true,
     review: newReview,
     newRating: newAvgRating,
     totalReviews: newTotalReviews
+  };
+}
+
+/**
+ * Calcula en tiempo real las estadísticas reales de reseñas y puntuación acumulada
+ * para alimentar los sellos de reputación (tanto existentes como a futuro).
+ */
+export function getRealReviewsRatingStats() {
+  const reviews = getClientReviews();
+  if (Array.isArray(reviews) && reviews.length > 0) {
+    const sum = reviews.reduce((acc, r) => acc + Number(r.calificacion || r.rating || 5), 0);
+    const avg = Number((sum / reviews.length).toFixed(1));
+    return {
+      average: avg,
+      formattedAverage: avg.toFixed(1),
+      count: reviews.length,
+      hasReviews: true
+    };
+  }
+
+  // Si aún no hay reseñas de clientes en el store local, consultar calificaciones de los barberos
+  const barbers = getClientBarbers();
+  const ratedBarbers = barbers.filter((b) => Number(b.calificacion || b.rating || 0) > 0);
+  if (ratedBarbers.length > 0) {
+    const sum = ratedBarbers.reduce((acc, b) => acc + Number(b.calificacion || b.rating), 0);
+    const avg = Number((sum / ratedBarbers.length).toFixed(1));
+    return {
+      average: avg,
+      formattedAverage: avg.toFixed(1),
+      count: ratedBarbers.reduce((acc, b) => acc + Number(b.total_calificaciones || b.reviewsCount || 0), 0),
+      hasReviews: true
+    };
+  }
+
+  return {
+    average: 5.0,
+    formattedAverage: "5.0",
+    count: 0,
+    hasReviews: false
   };
 }
 

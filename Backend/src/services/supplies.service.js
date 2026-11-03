@@ -136,7 +136,7 @@ export class SuppliesService {
     return await SuppliesRepository.delete(id);
   }
 
-  static async getMetrics({ barberId = "all", period = "week" } = {}) {
-    return await SuppliesRepository.getBarberSuppliesMetrics({ barberId, period });
+  static async getMetrics({ barberId = "all", period = "week", year = "", month = "", date = "" } = {}) {
+    return await SuppliesRepository.getBarberSuppliesMetrics({ barberId, period, year, month, date });
   }
 }

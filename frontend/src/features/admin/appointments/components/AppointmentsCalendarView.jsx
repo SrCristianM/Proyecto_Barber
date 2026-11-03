@@ -14,10 +14,16 @@ export default function AppointmentsCalendarView({
     switch (estado) {
       case "Programada":
         return "bg-primary/15 border-primary text-primary shadow-xs hover:bg-primary/25";
+      case "Confirmada":
+        return "bg-emerald-600/20 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-semibold shadow-xs hover:bg-emerald-600/30 ring-1 ring-emerald-500/30";
+      case "En Proceso":
+        return "bg-blue-500/15 border-blue-500 text-blue-500 shadow-xs hover:bg-blue-500/25";
       case "Completada":
         return "bg-emerald-500/15 border-emerald-500 text-emerald-500 shadow-xs hover:bg-emerald-500/25";
       case "Cancelada":
         return "bg-rose-500/15 border-rose-500 text-rose-500 opacity-75 line-through hover:opacity-100";
+      case "Cancelada por Cliente":
+        return "bg-orange-500/15 border-orange-500 text-orange-500 opacity-80 line-through hover:opacity-100";
       case "Reprogramada":
         return "bg-amber-500/15 border-amber-500 text-amber-500 shadow-xs hover:bg-amber-500/25";
       default:
@@ -61,6 +67,7 @@ export default function AppointmentsCalendarView({
             {timeSlots.map((time) => (
               <div
                 key={time}
+                id={`slot-row-${time.replace(":", "-")}`}
                 className="grid gap-3 items-start"
                 style={{ gridTemplateColumns: `85px repeat(${barbers.length}, 1fr)` }}
               >
@@ -80,6 +87,9 @@ export default function AppointmentsCalendarView({
                     /* Slot ocupado — clickable para editar si hay permiso */
                     <div
                       key={barber.id_barbero}
+                      id={`calendar-app-${appointment.id_cita}`}
+                      data-highlight-id={`app-${appointment.id_cita}`}
+                      data-appointment-id={appointment.id_cita}
                       onClick={() => onAppointmentClick && onAppointmentClick(appointment)}
                       className={`h-18 rounded-xl border-2 transition-all p-2.5 flex flex-col justify-between ${
                         onAppointmentClick ? "cursor-pointer" : "cursor-default"
@@ -97,12 +107,22 @@ export default function AppointmentsCalendarView({
                       </div>
 
                       <div className="flex items-center justify-between text-[10px] opacity-90 mt-1">
-                        <span className="truncate max-w-[110px]">
+                        <span className="truncate max-w-[105px]">
                           {svcInfo?.nombre || "Servicio"}
                         </span>
-                        <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded-sm bg-background/60">
-                          {appointment.estado}
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {appointment.recordatorio_whatsapp_enviado ? (
+                            <span
+                              title={`Recordatorio WhatsApp enviado${appointment.fecha_recordatorio_whatsapp ? ` el ${appointment.fecha_recordatorio_whatsapp}` : ""}`}
+                              className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white text-[8px] font-bold"
+                            >
+                              ✓
+                            </span>
+                          ) : null}
+                          <span className="text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.2 rounded-sm bg-background/60">
+                            {appointment.estado}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -135,12 +155,14 @@ export default function AppointmentsCalendarView({
 
       {/* Leyenda */}
       <div className="mt-5 pt-4 border-t border-border flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-4 flex-wrap">
+        <div className="flex items-center gap-3.5 flex-wrap">
           {[
             { label: "Programada", cls: "bg-primary/20 border-primary text-primary" },
-            { label: "Completada", cls: "bg-emerald-500/20 border-emerald-500 text-emerald-500" },
+            { label: "Confirmada (WhatsApp)", cls: "bg-emerald-600/30 border-emerald-500 text-emerald-500" },
             { label: "Reprogramada", cls: "bg-amber-500/20 border-amber-500 text-amber-500" },
+            { label: "Completada", cls: "bg-emerald-500/20 border-emerald-500 text-emerald-500" },
             { label: "Cancelada", cls: "bg-rose-500/20 border-rose-500 text-rose-500" },
+            { label: "Cancelada por Cliente", cls: "bg-orange-500/20 border-orange-500 text-orange-400" },
             { label: "Disponible", cls: "bg-background border-border border-dashed text-muted-foreground" }
           ].map(({ label, cls }) => (
             <div key={label} className="flex items-center gap-1.5">

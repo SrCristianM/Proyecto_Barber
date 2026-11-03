@@ -56,8 +56,37 @@ export class UsersController {
 
   static async delete(req, res, next) {
     try {
-      await UsersService.deleteUser(req.params.id);
-      return ApiResponse.success(res, null, "Usuario eliminado exitosamente");
+      const cascade = req.query.cascade === "true" || req.body?.cascade === true;
+      const preserveHistory =
+        req.query.preserve_history === "true" ||
+        req.query.preserveHistory === "true" ||
+        req.query.archive === "true" ||
+        req.body?.preserveHistory === true ||
+        req.body?.archive === true;
+      const currentUserId = req.user?.id_usuario;
+
+      const result = await UsersService.deleteUser(req.params.id, {
+        cascade,
+        preserveHistory,
+        currentUserId
+      });
+
+      let message = "Usuario eliminado exitosamente";
+      if (preserveHistory) {
+        message = "Cuenta de usuario retirada del sistema. El historial contable, ventas y citas han sido preservados exitosamente.";
+      } else if (cascade) {
+        message = "Usuario y todos sus registros históricos asociados han sido eliminados en cascada exitosamente.";
+      }
+
+      return ApiResponse.success(res, result, message);
+    } catch (error) {
+      next(error);
+    }
+  }
+  static async resendInvitation(req, res, next) {
+    try {
+      const result = await UsersService.resendInvitation(req.params.id);
+      return ApiResponse.success(res, result, result.message);
     } catch (error) {
       next(error);
     }

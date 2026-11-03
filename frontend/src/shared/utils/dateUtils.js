@@ -77,3 +77,90 @@ export function getNowLocalDateTimeString() {
   const seconds = String(d.getSeconds()).padStart(2, "0");
   return `${date} ${hours}:${minutes}:${seconds}`;
 }
+
+/**
+ * Obtiene la fecha actual en formato YYYY-MM-DD en la zona horaria de Colombia.
+ */
+export function getColombiaDateString() {
+  const colombiaNow = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false });
+  return colombiaNow.split(",")[0].trim();
+}
+
+/**
+ * Calcula el rango lunes-domingo para una fecha determinada.
+ */
+export function getWeekRange(dateStr) {
+  const base = dateStr || getColombiaDateString();
+  const d = new Date(base + "T12:00:00");
+  const day = d.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(d);
+  monday.setDate(d.getDate() + diffToMonday);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  const mYear = monday.getFullYear();
+  const mMonth = String(monday.getMonth() + 1).padStart(2, "0");
+  const mDay = String(monday.getDate()).padStart(2, "0");
+
+  const sYear = sunday.getFullYear();
+  const sMonth = String(sunday.getMonth() + 1).padStart(2, "0");
+  const sDay = String(sunday.getDate()).padStart(2, "0");
+
+  return {
+    monday: `${mYear}-${mMonth}-${mDay}`,
+    sunday: `${sYear}-${sMonth}-${sDay}`
+  };
+}
+
+/**
+ * Evalúa si una fecha cumple con un filtro de periodo (day, week, month, year, all).
+ */
+export function matchesPeriodFilter(dateStr, filters = {}) {
+  if (!dateStr) return false;
+  const cleanDate = dateStr.includes(" ") ? dateStr.split(" ")[0] : dateStr.split("T")[0];
+  const today = getColombiaDateString();
+  const currentYear = today.substring(0, 4);
+  const currentMonth = today.substring(5, 7);
+
+  const {
+    period = "all",
+    year = "",
+    month = "",
+    date = "",
+    startDate = "",
+    endDate = ""
+  } = filters;
+
+  if (startDate && cleanDate < startDate) return false;
+  if (endDate && cleanDate > endDate) return false;
+
+  if (period === "day") {
+    const targetDate = date || today;
+    return cleanDate === targetDate;
+  }
+
+  if (period === "week") {
+    const targetDate = date || today;
+    const week = getWeekRange(targetDate);
+    return cleanDate >= week.monday && cleanDate <= week.sunday;
+  }
+
+  if (period === "month") {
+    const targetYear = year || currentYear;
+    const targetMonth = month ? String(month).padStart(2, "0") : currentMonth;
+    return cleanDate.startsWith(`${targetYear}-${targetMonth}`);
+  }
+
+  if (period === "year" || (year && year !== "all")) {
+    const targetYear = year || currentYear;
+    if (!cleanDate.startsWith(String(targetYear))) return false;
+    if (month && month !== "all") {
+      const targetMonth = String(month).padStart(2, "0");
+      return cleanDate.substring(5, 7) === targetMonth;
+    }
+    return true;
+  }
+
+  return true;
+}

@@ -89,6 +89,10 @@ export function useSales() {
   const [clientFilter, setClientFilter] = useState("all"); // 'all' | id_cliente
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [periodFilter, setPeriodFilter] = useState("all"); // 'all' | 'day' | 'week' | 'month' | 'year'
+  const [yearFilter, setYearFilter] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [dateFilter, setDateFilter] = useState("");
   const [viewMode, setViewMode] = useState("table"); // 'table' | 'cards'
   const [sortField, setSortField] = useState("fecha");
   const [sortDir, setSortDir] = useState("desc");
@@ -98,6 +102,11 @@ export function useSales() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedSale, setSelectedSale] = useState(null);
   const [formData, setFormData] = useState(emptyForm());
+
+  const colombiaNowStr = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false });
+  const todayStr = colombiaNowStr.split(",")[0].trim();
+  const currentYear = todayStr.substring(0, 4);
+  const currentMonth = todayStr.substring(5, 7);
 
   const getClientName = (id_cliente, sale) => {
     if (sale?.cliente_nombre && sale.cliente_nombre.trim() !== "" && sale.cliente_nombre !== "Cliente") {
@@ -155,7 +164,38 @@ export function useSales() {
         matchesDate = matchesDate && sale.fecha.split(" ")[0] <= endDate;
       }
 
-      return matchesSearch && matchesStatus && matchesClient && matchesDate;
+      let matchesPeriod = true;
+      const cleanSaleDate = (sale.fecha || "").includes(" ")
+        ? sale.fecha.split(" ")[0]
+        : (sale.fecha || "").split("T")[0];
+
+      if (periodFilter === "day") {
+        const targetDate = dateFilter || todayStr;
+        matchesPeriod = cleanSaleDate === targetDate;
+      } else if (periodFilter === "week") {
+        const targetDate = dateFilter || todayStr;
+        const d = new Date(targetDate + "T12:00:00");
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        const mon = new Date(d); mon.setDate(d.getDate() + diff);
+        const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+        const monStr = mon.toISOString().split("T")[0];
+        const sunStr = sun.toISOString().split("T")[0];
+        matchesPeriod = cleanSaleDate >= monStr && cleanSaleDate <= sunStr;
+      } else if (periodFilter === "month") {
+        const targetYear = yearFilter && yearFilter !== "all" ? yearFilter : currentYear;
+        const targetMonth = monthFilter && monthFilter !== "all" ? String(monthFilter).padStart(2, "0") : currentMonth;
+        matchesPeriod = cleanSaleDate.startsWith(`${targetYear}-${targetMonth}`);
+      } else if (periodFilter === "year" || (yearFilter && yearFilter !== "all")) {
+        const targetYear = yearFilter && yearFilter !== "all" ? yearFilter : currentYear;
+        if (!cleanSaleDate.startsWith(targetYear)) {
+          matchesPeriod = false;
+        } else if (monthFilter && monthFilter !== "all") {
+          matchesPeriod = cleanSaleDate.substring(5, 7) === String(monthFilter).padStart(2, "0");
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesClient && matchesDate && matchesPeriod;
     })
     .sort((a, b) => {
       if (sortField === "total") {
@@ -173,7 +213,11 @@ export function useSales() {
     statusFilter !== "all" ||
     clientFilter !== "all" ||
     startDate !== "" ||
-    endDate !== "";
+    endDate !== "" ||
+    periodFilter !== "all" ||
+    (yearFilter !== "" && yearFilter !== "all") ||
+    (monthFilter !== "" && monthFilter !== "all") ||
+    dateFilter !== "";
 
   const resetFilters = () => {
     setSearchTerm("");
@@ -181,16 +225,38 @@ export function useSales() {
     setClientFilter("all");
     setStartDate("");
     setEndDate("");
+    setPeriodFilter("all");
+    setYearFilter("all");
+    setMonthFilter("all");
+    setDateFilter("");
   };
 
+  const activeFilteredSales = filteredSales.filter((s) => s.estado === "Activa");
+  const totalPeriod = activeFilteredSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const activeCount = activeFilteredSales.length;
+  const averageTicket = activeCount ? Math.round(totalPeriod / activeCount) : 0;
+  const anuladasCount = filteredSales.filter((s) => s.estado === "Anulada").length;
+
   const activeSales = sales.filter((s) => s.estado === "Activa");
-  const colombiaNowStr = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false });
-  const todayStr = colombiaNowStr.split(",")[0].trim();
   const totalToday = activeSales
     .filter((sale) => sale.fecha && sale.fecha.startsWith(todayStr))
     .reduce((sum, sale) => sum + Number(sale.total), 0);
-  const totalMonth = activeSales.reduce((sum, sale) => sum + Number(sale.total), 0);
-  const averageTicket = activeSales.length ? Math.round(totalMonth / activeSales.length) : 0;
+  const currentYm = `${currentYear}-${currentMonth}`;
+  const totalMonth = activeSales
+    .filter((sale) => sale.fecha && sale.fecha.startsWith(currentYm))
+    .reduce((sum, sale) => sum + Number(sale.total), 0);
+  const totalYear = activeSales
+    .filter((sale) => sale.fecha && sale.fecha.startsWith(currentYear))
+    .reduce((sum, sale) => sum + Number(sale.total), 0);
+
+  const availableYears = Array.from(
+    new Set([
+      String(Number(currentYear) + 1),
+      currentYear,
+      String(Number(currentYear) - 1),
+      ...sales.map((s) => s.fecha && s.fecha.substring(0, 4)).filter(Boolean)
+    ])
+  ).sort((a, b) => Number(b) - Number(a));
 
   const resetForm = () => setFormData(emptyForm());
 
@@ -238,13 +304,15 @@ export function useSales() {
   };
 
   const updateItemQuantity = (index, quantity) => {
-    const qty = Math.max(1, parseInt(quantity, 10) || 1);
     const updatedDetalles = [...formData.detalles];
     if (!updatedDetalles[index]) return;
+    const isBlank = quantity === "" || quantity === null || quantity === undefined;
+    const numericQty = isBlank ? "" : Math.max(1, parseInt(quantity, 10) || 1);
+    const subtotalMultiplier = isBlank ? 0 : Number(numericQty);
     updatedDetalles[index] = {
       ...updatedDetalles[index],
-      cantidad: qty,
-      subtotal: qty * Number(updatedDetalles[index].precio_unitario)
+      cantidad: numericQty,
+      subtotal: subtotalMultiplier * Number(updatedDetalles[index].precio_unitario)
     };
     const calculatedTotal = updatedDetalles.reduce((sum, d) => sum + Number(d.subtotal), 0);
     setFormData({
@@ -413,19 +481,21 @@ export function useSales() {
   useDataSync([SYNC_ENTITIES.PRODUCTS, SYNC_ENTITIES.SERVICES], fetchCatalog);
   useDataSync([SYNC_ENTITIES.SALES], fetchFreshSales);
 
-  const handleCreate = async () => {
-    const formattedFecha = formData.fecha.includes(" ")
-      ? formData.fecha
-      : `${formData.fecha.replace("T", " ")}:00`;
+  const handleCreate = async (customData) => {
+    const targetData = customData || formData;
+    const rawFecha = targetData.fecha || new Date().toISOString();
+    const formattedFecha = rawFecha.includes(" ")
+      ? rawFecha
+      : `${rawFecha.replace("T", " ")}:00`;
 
     const payload = {
-      id_cliente: Number(formData.id_cliente),
-      id_cita: formData.id_cita ? Number(formData.id_cita) : null,
-      detalles: formData.detalles.map((d) => ({
+      id_cliente: Number(targetData.id_cliente),
+      id_cita: targetData.id_cita ? Number(targetData.id_cita) : null,
+      detalles: (targetData.detalles || []).map((d) => ({
         tipo_item: (d.tipo_item && d.tipo_item.toLowerCase() === "producto") ? "Producto" : "Servicio",
         id_producto: d.id_producto ? Number(d.id_producto) : null,
         id_servicio: d.id_servicio ? Number(d.id_servicio) : null,
-        cantidad: Number(d.cantidad || 1),
+        cantidad: Math.max(1, parseInt(d.cantidad, 10) || 1),
         precio_unitario: Number(d.precio_unitario)
       }))
     };
@@ -684,13 +754,26 @@ export function useSales() {
     setViewMode,
     hasActiveFilters,
     resetFilters,
+    periodFilter,
+    setPeriodFilter,
+    yearFilter,
+    setYearFilter,
+    monthFilter,
+    setMonthFilter,
+    dateFilter,
+    setDateFilter,
+    availableYears,
     sortField,
     sortDir,
     handleSort,
     filteredSales,
+    totalPeriod,
     totalToday,
     totalMonth,
+    totalYear,
+    activeCount,
     averageTicket,
+    anuladasCount,
     formData,
     setFormData,
     showCreateModal,

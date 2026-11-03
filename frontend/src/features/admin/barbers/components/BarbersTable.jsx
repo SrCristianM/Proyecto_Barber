@@ -1,8 +1,10 @@
+import { useState, useEffect, useMemo } from "react";
 import { User, Eye, Power, Edit, Trash2, Star } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 
 export default function BarbersTable({
-  barbers,
+  barbers = [],
   totalCount,
   sortField,
   sortDir,
@@ -15,6 +17,21 @@ export default function BarbersTable({
   canToggle = true,
   canDelete = true
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [barbers.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((barbers?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedBarbers = useMemo(() => {
+    if (!barbers) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return barbers.slice(start, start + itemsPerPage);
+  }, [barbers, validPage, itemsPerPage]);
   return (
     <>
       <div className="overflow-x-auto">
@@ -38,9 +55,13 @@ export default function BarbersTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {barbers.map((barber) => {
-              const occPct = barber.id_barbero === 1 ? 85 : barber.id_barbero === 2 ? 60 : 30;
-              const occText = barber.id_barbero === 1 ? "6/7 turnos" : barber.id_barbero === 2 ? "4/7 turnos" : "2/7 turnos";
+            {paginatedBarbers.map((barber) => {
+              const citasHoy = Number(barber.citas_hoy ?? 0);
+              const turnosTotales = Number(barber.turnos_hoy ?? 20);
+              const occPct = barber.ocupacion_pct !== undefined 
+                ? Number(barber.ocupacion_pct) 
+                : Math.min(100, Math.round((citasHoy / (turnosTotales || 20)) * 100));
+              const occText = barber.ocupacion_texto || (citasHoy === 0 ? "Agenda libre" : `${citasHoy}/${turnosTotales} turnos`);
               const isActive = barber.estado === 1;
 
               return (
@@ -85,20 +106,35 @@ export default function BarbersTable({
                   </td>
                   <td className="hidden xl:table-cell py-2.5 px-2 md:px-3 lg:px-4 sm:py-3.5 text-muted-foreground text-xs">{barber.correo}</td>
                   <td className="py-2.5 px-2 md:px-3 lg:px-4 sm:py-3.5">
-                    <div className="space-y-1 min-w-[90px] sm:min-w-[125px]">
-                      <div className="flex items-center justify-between text-[11px] sm:text-xs">
-                        <span className="font-bold text-foreground">{occPct}%</span>
-                        <span className="text-[9px] sm:text-[10px] text-muted-foreground font-medium">{occText}</span>
+                    {/* Recuadro Profesional de Ocupación */}
+                    <div className="p-2 sm:p-2.5 rounded-xl bg-card/75 border border-border/70 hover:border-primary/40 transition-colors shadow-xs space-y-1.5 min-w-[120px] sm:min-w-[145px]">
+                      <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs">
+                        <div className="flex items-center gap-1.5 font-black font-mono">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${
+                            occPct >= 80 
+                              ? "bg-amber-500 shadow-[0_0_8px_#f59e0b]" 
+                              : occPct > 0 
+                              ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" 
+                              : "bg-muted-foreground/40"
+                          }`} />
+                          <span className={occPct >= 80 ? "text-amber-500 font-black" : occPct > 0 ? "text-foreground font-bold" : "text-muted-foreground font-medium"}>
+                            {occPct}%
+                          </span>
+                        </div>
+                        <span className="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold bg-secondary/80 text-muted-foreground border border-border/40 whitespace-nowrap">
+                          {occText}
+                        </span>
                       </div>
-                      <div className="w-16 sm:w-24 h-1 sm:h-1.5 bg-secondary/80 rounded-full overflow-hidden border border-border/50">
+                      <div className="w-full h-1.5 sm:h-2 bg-secondary rounded-full overflow-hidden border border-border/40">
                         <div
-                          style={{ width: `${occPct}%` }}
-                          className={`h-full rounded-full ${occPct >= 80
-                            ? "loyalty-progress-gold"
-                            : occPct >= 50
-                              ? "loyalty-progress-silver"
-                              : "loyalty-progress-new"
-                            }`}
+                          style={{ width: `${Math.max(occPct, occPct > 0 ? 6 : 0)}%` }}
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            occPct >= 80
+                              ? "bg-gradient-to-r from-amber-500 to-[#DFB755] shadow-[0_0_8px_rgba(223,183,85,0.4)]"
+                              : occPct > 0
+                              ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_rgba(16,185,129,0.3)]"
+                              : "bg-transparent"
+                          }`}
                         />
                       </div>
                     </div>
@@ -160,6 +196,16 @@ export default function BarbersTable({
           </tbody>
         </table>
       </div>
+
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={barbers.length}
+        currentItemsCount={paginatedBarbers.length}
+        itemsPerPage={itemsPerPage}
+        entityName="barberos"
+      />
     </>
   );
 }

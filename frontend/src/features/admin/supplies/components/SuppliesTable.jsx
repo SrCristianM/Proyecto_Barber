@@ -1,5 +1,7 @@
+import { useState, useEffect, useMemo } from "react";
 import { Eye, RotateCcw, Boxes, ChevronDown, ChevronUp, User } from "lucide-react";
 import { motion } from "motion/react";
+import TablePagination from "../../shared/components/TablePagination";
 
 export default function SuppliesTable({
   supplies = [],
@@ -10,6 +12,21 @@ export default function SuppliesTable({
   onCancelSupply,
   canAnular = true
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [supplies.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((supplies?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedSupplies = useMemo(() => {
+    if (!supplies) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return supplies.slice(start, start + itemsPerPage);
+  }, [supplies, validPage, itemsPerPage]);
   const getSortIcon = (field) => {
     if (sortField !== field) return null;
     return sortDir === "asc" ? (
@@ -67,7 +84,7 @@ export default function SuppliesTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
-            {supplies.map((supply) => {
+            {paginatedSupplies.map((supply) => {
               const isAnulado = supply.estado === "Anulado";
               const items = supply.detalles || [];
               const totalUnits = items.reduce((sum, item) => sum + Number(item.cantidad || 0), 0);
@@ -172,6 +189,18 @@ export default function SuppliesTable({
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="p-3 sm:p-4 bg-card/60 border-t border-border/40">
+        <TablePagination
+          currentPage={validPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={supplies.length}
+          currentItemsCount={paginatedSupplies.length}
+          itemsPerPage={itemsPerPage}
+          entityName="despachos de insumos"
+        />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ export class ClientsRepository {
     if (isDatabaseConnected()) {
       let sql = `
         SELECT c.id_cliente, c.id_usuario, c.nivel_fidelidad, c.direccion, c.estado,
+               c.autoriza_whatsapp, c.fecha_autorizacion_whatsapp,
                u.nombre, u.apellido, u.documento, u.correo, u.telefono
         FROM cliente c
         JOIN usuario u ON c.id_usuario = u.id_usuario
@@ -43,12 +44,13 @@ export class ClientsRepository {
           nivel_fidelidad: c.nivel_fidelidad,
           direccion: c.direccion,
           estado: c.estado,
+          autoriza_whatsapp: c.autoriza_whatsapp !== undefined ? c.autoriza_whatsapp : 0,
           nombre: u ? u.nombre : "Sin Nombre",
           apellido: u ? u.apellido : "",
           documento: u ? (u.documento || null) : null,
           correo: u ? u.correo : "",
           telefono: u ? u.telefono : "",
-      avatar_url: u ? (u.avatar_url || null) : null
+          avatar_url: u ? (u.avatar_url || null) : null
         };
       })
       .filter((c) => {
@@ -58,7 +60,7 @@ export class ClientsRepository {
           s === "" ||
           fullName.includes(s) ||
           c.correo.toLowerCase().includes(s) ||
-          c.telefono.includes(s) ||
+          (c.telefono && c.telefono.includes(s)) ||
           (c.documento && c.documento.includes(s));
 
         const matchesStatus =
@@ -78,6 +80,7 @@ export class ClientsRepository {
     if (isDatabaseConnected()) {
       const sql = `
         SELECT c.id_cliente, c.id_usuario, c.nivel_fidelidad, c.direccion, c.estado,
+               c.autoriza_whatsapp, c.fecha_autorizacion_whatsapp,
                u.nombre, u.apellido, u.documento, u.correo, u.telefono
         FROM cliente c
         JOIN usuario u ON c.id_usuario = u.id_usuario
@@ -97,6 +100,7 @@ export class ClientsRepository {
       nivel_fidelidad: c.nivel_fidelidad,
       direccion: c.direccion,
       estado: c.estado,
+      autoriza_whatsapp: c.autoriza_whatsapp !== undefined ? c.autoriza_whatsapp : 0,
       nombre: u ? u.nombre : "",
       apellido: u ? u.apellido : "",
       documento: u ? (u.documento || null) : null,
@@ -111,6 +115,7 @@ export class ClientsRepository {
     if (isDatabaseConnected()) {
       const sql = `
         SELECT c.id_cliente, c.id_usuario, c.nivel_fidelidad, c.direccion, c.estado,
+               c.autoriza_whatsapp, c.fecha_autorizacion_whatsapp,
                u.nombre, u.apellido, u.documento, u.correo, u.telefono
         FROM cliente c
         JOIN usuario u ON c.id_usuario = u.id_usuario
@@ -130,6 +135,7 @@ export class ClientsRepository {
       nivel_fidelidad: c.nivel_fidelidad,
       direccion: c.direccion,
       estado: c.estado,
+      autoriza_whatsapp: c.autoriza_whatsapp !== undefined ? c.autoriza_whatsapp : 0,
       nombre: u ? u.nombre : "",
       apellido: u ? u.apellido : "",
       documento: u ? (u.documento || null) : null,
@@ -140,6 +146,8 @@ export class ClientsRepository {
 
   static async create(clientData, hashedPassword) {
     return await executeTransaction(async (conn) => {
+      const autorizaWa = clientData.autoriza_whatsapp ? 1 : 0;
+
       if (isDatabaseConnected() && conn) {
         // Crear usuario con rol Cliente (4)
         const [userResult] = await conn.execute(
@@ -157,10 +165,10 @@ export class ClientsRepository {
         );
         const userId = userResult.insertId;
 
-        // Crear cliente vinculado
+        // Crear cliente vinculado con consentimiento de WhatsApp
         const [clientResult] = await conn.execute(
-          `INSERT INTO cliente (id_usuario, nivel_fidelidad, direccion, estado) VALUES (?, ?, ?, ?)`,
-          [userId, clientData.nivel_fidelidad || "Nuevo", clientData.direccion || null, 1]
+          `INSERT INTO cliente (id_usuario, nivel_fidelidad, direccion, estado, autoriza_whatsapp, fecha_autorizacion_whatsapp) VALUES (?, ?, ?, ?, ?, NOW())`,
+          [userId, clientData.nivel_fidelidad || "Nuevo", clientData.direccion || null, 1, autorizaWa]
         );
 
         return clientResult.insertId;
@@ -188,7 +196,9 @@ export class ClientsRepository {
         id_usuario: nextUserId,
         nivel_fidelidad: clientData.nivel_fidelidad || "Nuevo",
         direccion: clientData.direccion || "",
-        estado: 1
+        estado: 1,
+        autoriza_whatsapp: autorizaWa,
+        fecha_autorizacion_whatsapp: new Date().toISOString()
       };
       mockStore.clientes.push(newClient);
       mockStore.saveToFile();
@@ -204,6 +214,10 @@ export class ClientsRepository {
       const client = await this.findById(clientId);
       if (!client) return false;
 
+      const autorizaWa = clientData.autoriza_whatsapp !== undefined
+        ? (clientData.autoriza_whatsapp ? 1 : 0)
+        : (client.autoriza_whatsapp ?? 0);
+
       if (isDatabaseConnected() && conn) {
         await conn.execute(
           `UPDATE usuario SET nombre = ?, apellido = ?, documento = ?, correo = ?, telefono = ? WHERE id_usuario = ?`,
@@ -218,11 +232,12 @@ export class ClientsRepository {
         );
 
         await conn.execute(
-          `UPDATE cliente SET nivel_fidelidad = ?, direccion = ?, estado = ? WHERE id_cliente = ?`,
+          `UPDATE cliente SET nivel_fidelidad = ?, direccion = ?, estado = ?, autoriza_whatsapp = ? WHERE id_cliente = ?`,
           [
             clientData.nivel_fidelidad !== undefined ? clientData.nivel_fidelidad : client.nivel_fidelidad,
             clientData.direccion !== undefined ? clientData.direccion : client.direccion,
             clientData.estado !== undefined ? clientData.estado : client.estado,
+            autorizaWa,
             clientId
           ]
         );
@@ -241,6 +256,7 @@ export class ClientsRepository {
         if (clientData.nivel_fidelidad !== undefined) cObj.nivel_fidelidad = clientData.nivel_fidelidad;
         if (clientData.direccion !== undefined) cObj.direccion = clientData.direccion;
         if (clientData.estado !== undefined) cObj.estado = clientData.estado;
+        if (clientData.autoriza_whatsapp !== undefined) cObj.autoriza_whatsapp = autorizaWa;
         mockStore.saveToFile();
       }
       return true;

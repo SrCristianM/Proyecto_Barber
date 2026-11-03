@@ -1,22 +1,14 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   User,
-  Plus,
   X,
-  ChevronRight,
-  CheckCircle2,
-  Sparkles,
-  ShieldCheck,
-  Lock,
-  Mail,
+  Check,
   Loader2,
-  KeyRound,
   Trash2,
   MinusCircle,
-  Laptop,
   ChevronDown,
   Eye,
   EyeOff,
@@ -36,7 +28,11 @@ import {
   removeDeviceGoogleAccount
 } from "../services/authService";
 
+const EDITORIAL_EASE = [0.22, 1, 0.36, 1];
+const UI_EASE = [0.23, 1, 0.32, 1];
+
 export default function Login({ onLogin }) {
+  const shouldReduceMotion = useReducedMotion();
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -55,16 +51,45 @@ export default function Login({ onLogin }) {
 
   // Cuentas personales de Google guardadas exclusivamente en este dispositivo
   const [accounts, setAccounts] = useState([]);
-  const [loadingAccounts, setLoadingAccounts] = useState(false);
+  const [, setLoadingAccounts] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (location.state?.emailPreload) {
-      setCorreo(location.state.emailPreload);
+    try {
+      const isRemembered = localStorage.getItem("barber_remember_me") === "true";
+      const rememberedEmail = localStorage.getItem("barber_remembered_email");
+
+      if (isRemembered && rememberedEmail) {
+        setCorreo(rememberedEmail);
+        setRememberMe(true);
+      } else if (location.state?.emailPreload) {
+        setCorreo(location.state.emailPreload);
+        setRememberMe(false);
+      } else {
+        setCorreo("");
+        setContrasena("");
+        setRememberMe(false);
+      }
+    } catch {
+      setCorreo("");
+      setContrasena("");
+      setRememberMe(false);
     }
   }, [location.state]);
+
+  // Si "Recordarme" no fue marcado por el usuario, neutralizar cualquier autocompletado residual forzado por el navegador
+  useEffect(() => {
+    const isRemembered = localStorage.getItem("barber_remember_me") === "true";
+    if (!isRemembered && !location.state?.emailPreload) {
+      const timer = setTimeout(() => {
+        setCorreo("");
+        setContrasena("");
+      }, 50);
+      return () => clearTimeout(timer);
+    }
+  }, []);
 
   // Carga las cuentas guardadas en este dispositivo al montar y al abrir el modal
   const fetchAccounts = () => {
@@ -82,6 +107,18 @@ export default function Login({ onLogin }) {
   useEffect(() => {
     fetchAccounts();
   }, []);
+
+  // Permitir cerrar modal de Google con tecla Escape
+  useEffect(() => {
+    if (!showGoogleModal) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && !googleLoading) {
+        setShowGoogleModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showGoogleModal, googleLoading]);
 
   const handleOpenGoogleModal = () => {
     setIsRemovingGoogleAccount(false);
@@ -120,7 +157,7 @@ export default function Login({ onLogin }) {
     if (!result.isValid) {
       setErrors(result.errors);
       setHasErrorShake(true);
-      setTimeout(() => setHasErrorShake(false), 500);
+      setTimeout(() => setHasErrorShake(false), 380);
       return;
     }
 
@@ -140,27 +177,45 @@ export default function Login({ onLogin }) {
           toast.error(authResult.error);
         }
         setHasErrorShake(true);
-        setTimeout(() => setHasErrorShake(false), 500);
+        setTimeout(() => setHasErrorShake(false), 380);
         return;
       }
 
       toast.success(`¡Bienvenido, ${authResult.user.nombre}!`);
       if (onLogin) onLogin(authResult.user);
 
+      // Gestión persistente de preferencia "Recordarme"
+      if (rememberMe) {
+        try {
+          localStorage.setItem("barber_remember_me", "true");
+          localStorage.setItem("barber_remembered_email", correo);
+        } catch {}
+      } else {
+        try {
+          localStorage.removeItem("barber_remember_me");
+          localStorage.removeItem("barber_remembered_email");
+        } catch {}
+      }
+
       try {
         sessionStorage.setItem("tu_turno_ribbon_intro", "true");
         sessionStorage.setItem("tu_turno_show_welcome_modal", "true");
-      } catch { }
+      } catch {}
 
       let targetPath = "/dashboard";
       if (Number(authResult.user.id_rol) === 4 || Number(authResult.user.id_rol) === 2) {
-        targetPath = "/portal";
+        targetPath =
+          Number(authResult.user.id_rol) === 4 &&
+          typeof location.state?.redirectTo === "string" &&
+          location.state.redirectTo.startsWith("/portal")
+            ? location.state.redirectTo
+            : "/portal";
       } else if (Number(authResult.user.id_rol) === 3) {
         targetPath = "/barbero";
         try {
           sessionStorage.setItem("play_barber_intro", "true");
           sessionStorage.removeItem("barber_intro_shown");
-        } catch { }
+        } catch {}
       }
       navigate(targetPath, { replace: true });
     }, 400);
@@ -175,19 +230,39 @@ export default function Login({ onLogin }) {
 
     if (onLogin) onLogin(user);
 
+    // Gestión persistente de preferencia "Recordarme" para Google
+    const userEmail = user.correo || user.email;
+    if (rememberMe && userEmail) {
+      try {
+        localStorage.setItem("barber_remember_me", "true");
+        localStorage.setItem("barber_remembered_email", userEmail);
+      } catch {}
+    } else {
+      try {
+        localStorage.removeItem("barber_remember_me");
+        localStorage.removeItem("barber_remembered_email");
+      } catch {}
+    }
+
     try {
       sessionStorage.setItem("tu_turno_ribbon_intro", "true");
       sessionStorage.setItem("tu_turno_show_welcome_modal", "true");
-    } catch { }
+    } catch {}
 
     if (Number(user.id_rol) === 4) {
       toast.success(`¡Bienvenido de vuelta, ${user.nombre}!`);
-      navigate("/portal", { replace: true });
+      navigate(
+        typeof location.state?.redirectTo === "string" &&
+          location.state.redirectTo.startsWith("/portal")
+          ? location.state.redirectTo
+          : "/portal",
+        { replace: true }
+      );
     } else if (Number(user.id_rol) === 3) {
       try {
         sessionStorage.setItem("play_barber_intro", "true");
         sessionStorage.removeItem("barber_intro_shown");
-      } catch { }
+      } catch {}
       toast.success(`¡Bienvenido, ${user.nombre}! (Panel de Barbero)`);
       navigate("/barbero", { replace: true });
     } else if (Number(user.id_rol) === 1) {
@@ -195,7 +270,13 @@ export default function Login({ onLogin }) {
       navigate("/dashboard", { replace: true });
     } else {
       toast.success(`¡Bienvenido, ${user.nombre}!`);
-      navigate("/portal", { replace: true });
+      navigate(
+        typeof location.state?.redirectTo === "string" &&
+          location.state.redirectTo.startsWith("/portal")
+          ? location.state.redirectTo
+          : "/portal",
+        { replace: true }
+      );
     }
   };
 
@@ -222,7 +303,7 @@ export default function Login({ onLogin }) {
       }
 
       completeGoogleLogin(result.user);
-    } catch (err) {
+    } catch {
       setGoogleLoading(false);
       setGoogleError("Ocurrió un error al acceder con la cuenta de Google.");
     }
@@ -256,7 +337,9 @@ export default function Login({ onLogin }) {
       "icloud.com"
     ];
     if (nonGoogleDomains.includes(domain)) {
-      setGoogleError("No se ha encontrado tu cuenta de Google. El correo ingresado no pertenece a una cuenta de Google.");
+      setGoogleError(
+        "No se ha encontrado tu cuenta de Google. El correo ingresado no pertenece a una cuenta de Google."
+      );
       return;
     }
 
@@ -266,20 +349,25 @@ export default function Login({ onLogin }) {
       setGoogleLoading(false);
 
       if (!res.success) {
-        setGoogleError(res.error || "No se ha encontrado ninguna cuenta de Google con este correo o no está registrada en Tu Turno Barber.");
+        setGoogleError(
+          res.error ||
+            "No se ha encontrado ninguna cuenta de Google con este correo o no está registrada en Tu Turno Barber."
+        );
         return;
       }
 
       // Cuenta verificada con éxito: preparar paso de contraseña
       setSelectedGoogleAccount({
         email: cleanEmail,
-        nombre: res.data?.nombre ? `${res.data.nombre} ${res.data.apellido || ""}`.trim() : cleanEmail.split("@")[0],
+        nombre: res.data?.nombre
+          ? `${res.data.nombre} ${res.data.apellido || ""}`.trim()
+          : cleanEmail.split("@")[0],
         imagen_url: res.data?.imagen_url || null
       });
       setGooglePassword("");
       setShowGooglePassword(false);
       setGoogleStep("password");
-    } catch (err) {
+    } catch {
       setGoogleLoading(false);
       setGoogleError("Ocurrió un error al verificar la cuenta de Google. Inténtalo de nuevo.");
     }
@@ -321,54 +409,49 @@ export default function Login({ onLogin }) {
 
       // Éxito: cerrar modal y entrar
       completeGoogleLogin(result.user);
-    } catch (err) {
+    } catch {
       setGoogleLoading(false);
       setGoogleError("Ocurrió un error al procesar el acceso con Google.");
     }
   };
 
-  const getInitials = (name) => {
-    if (!name) return "U";
-    const parts = name.trim().split(" ");
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return parts[0].slice(0, 2).toUpperCase();
-  };
-
-  const getRoleBadgeStyle = (id_rol) => {
-    const rolNum = Number(id_rol);
-    if (rolNum === 1) return "bg-[#C9A24A]/20 text-[#FFE082] border-[#C9A24A]/40";
-    if (rolNum === 2) return "bg-blue-500/20 text-blue-300 border-blue-500/40";
-    if (rolNum === 3) return "bg-purple-500/20 text-purple-300 border-purple-500/40";
-    return "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
-  };
+  const staggerProps = (index) =>
+    shouldReduceMotion
+      ? {}
+      : {
+          initial: { opacity: 0, transform: "translateY(10px)" },
+          animate: { opacity: 1, transform: "translateY(0px)" },
+          transition: {
+            duration: 0.48,
+            delay: 0.14 + index * 0.045,
+            ease: EDITORIAL_EASE
+          }
+        };
 
   return (
     <>
       <AuthCard>
-        {/* Encabezado con logo y micro-animación continua */}
+        {/* Encabezado Editorial con emblema y tipografía de autor */}
         <div className="relative z-10">
           <AuthHeader subtitle="Ingresa tus credenciales para acceder a tu cuenta" />
         </div>
 
-        {/* BOTÓN GOOGLE CON MICRO-ANIMACIÓN DE AURA Y SELECTOR DE CUENTAS */}
-        <div className="relative z-10 mb-6">
-          <motion.button
+        {/* Botón de acceso con Google (misma acción y modal original) */}
+        <motion.div {...staggerProps(0)} className="relative z-10 mb-5">
+          <button
             type="button"
             onClick={handleOpenGoogleModal}
-            whileHover={{ scale: 1.015, boxShadow: "0 0 28px rgba(201, 162, 74, 0.3)" }}
-            whileTap={{ scale: 0.985 }}
-            className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-white/[0.08] via-white/[0.04] to-white/[0.08] border border-white/15 hover:border-[#C9A24A]/60 text-white text-xs font-black tracking-widest flex items-center justify-center gap-3 transition-all cursor-pointer relative overflow-hidden group shadow-lg"
+            className="auth-cta-sheen w-full py-3.5 px-4 rounded-xl bg-[#121216] hover:bg-[#16161B] active:scale-[0.99] border border-[#F5F2EB]/12 hover:border-[#C9A24A]/55 text-[#F5F2EB] text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-3 transition-[background-color,border-color,transform,box-shadow] duration-150 cursor-pointer relative overflow-hidden group shadow-[0_10px_28px_rgba(0,0,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A24A]"
           >
-            {/* Brillo continuo que recorre el botón suavemente */}
-            <motion.div
-              animate={{ x: ["-100%", "200%"] }}
-              transition={{ repeat: Infinity, duration: 3.5, ease: "easeInOut", repeatDelay: 1.5 }}
-              className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/15 to-transparent skew-x-12 pointer-events-none"
+            <span
+              aria-hidden="true"
+              className="auth-cta-sheen-bar pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#F5F2EB]/[0.07] to-transparent"
             />
 
-            <svg className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110" viewBox="0 0 24 24">
+            <svg
+              className="w-4 h-4 shrink-0 relative z-10 transition-transform duration-200 group-hover:scale-105"
+              viewBox="0 0 24 24"
+            >
               <path
                 fill="#4285F4"
                 d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"
@@ -386,120 +469,174 @@ export default function Login({ onLogin }) {
                 d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.25 2.68 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
               />
             </svg>
-            <span className="group-hover:text-[#E8C466] transition-colors">CONTINUAR CON GOOGLE</span>
-          </motion.button>
-        </div>
+            <span className="relative z-10 group-hover:text-[#DFBC6A] transition-colors duration-150">
+              Continuar con Google
+            </span>
+          </button>
+        </motion.div>
 
-        {/* DIVISOR CON HAZ DE LUZ DORADO EN MOVIMIENTO */}
-        <div className="relative flex items-center gap-3 mb-6 z-10">
-          <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent relative overflow-hidden">
-            <motion.div
-              animate={{ x: ["-100%", "200%"] }}
-              transition={{ repeat: Infinity, duration: 3.5, ease: "linear" }}
-              className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-[#C9A24A]/70 to-transparent"
-            />
-          </div>
-          <span className="text-[0.68rem] text-[#8E8E93] font-bold uppercase tracking-widest flex items-center gap-1.5">
-            <Sparkles className="w-3 h-3 text-[#C9A24A]" />
-            o con tu correo
+        {/* Divisor arquitectónico acorde con el Marquee del Landing Page */}
+        <motion.div
+          {...staggerProps(1)}
+          className="relative flex items-center gap-3.5 mb-5 z-10"
+        >
+          <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-[#F5F2EB]/12 to-[#C9A24A]/35" />
+          <span className="font-editorial-mono text-[0.62rem] text-[#A19B90] uppercase tracking-[0.22em] flex items-center gap-2 shrink-0">
+            <span aria-hidden="true" className="text-[#C9A24A] text-[0.5rem]">
+              ◆
+            </span>
+            <span>o con tu correo</span>
+            <span aria-hidden="true" className="text-[#C9A24A] text-[0.5rem]">
+              ◆
+            </span>
           </span>
-          <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/15 to-transparent relative overflow-hidden">
-            <motion.div
-              animate={{ x: ["-100%", "200%"] }}
-              transition={{ repeat: Infinity, duration: 3.5, ease: "linear", delay: 1.75 }}
-              className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-[#C9A24A]/70 to-transparent"
-            />
-          </div>
-        </div>
+          <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-[#F5F2EB]/12 to-[#C9A24A]/35" />
+        </motion.div>
 
-        {/* FORMULARIO DE ACCESO CON ANIMACIÓN DE ENTRADA Y AGITACIÓN EN ERROR */}
+        {/* Formulario principal con validación reactiva */}
         <motion.form
           onSubmit={handleSubmit}
-          animate={hasErrorShake ? { x: [-8, 8, -6, 6, -3, 3, 0] } : {}}
-          transition={{ duration: 0.4 }}
+          animate={
+            hasErrorShake && !shouldReduceMotion
+              ? {
+                  transform: [
+                    "translateX(0px)",
+                    "translateX(-7px)",
+                    "translateX(7px)",
+                    "translateX(-4px)",
+                    "translateX(4px)",
+                    "translateX(0px)"
+                  ]
+                }
+              : { transform: "translateX(0px)" }
+          }
+          transition={{ duration: 0.32, ease: UI_EASE }}
           className="space-y-4 relative z-10"
+          autoComplete="off"
           noValidate
         >
-          <FormInput
-            id="correo"
-            name="correo"
-            label="Correo Electrónico"
-            type="email"
-            value={correo}
-            onChange={(e) => {
-              setCorreo(e.target.value);
-              if (errors.correo) setErrors((prev) => ({ ...prev, correo: null }));
-            }}
-            placeholder="correo@ejemplo.com"
-            error={errors.correo}
-            required
-          />
+          <motion.div {...staggerProps(2)}>
+            <FormInput
+              id="correo"
+              name="correo"
+              label="Correo Electrónico"
+              type="email"
+              value={correo}
+              autoComplete={rememberMe ? "email" : "off"}
+              onChange={(e) => {
+                setCorreo(e.target.value);
+                if (errors.correo) setErrors((prev) => ({ ...prev, correo: null }));
+              }}
+              placeholder="correo@ejemplo.com"
+              error={errors.correo}
+              required
+            />
+          </motion.div>
 
-          <PasswordInput
-            id="contrasena"
-            name="contrasena"
-            label="Contraseña"
-            value={contrasena}
-            onChange={(e) => {
-              setContrasena(e.target.value);
-              if (errors.contrasena) setErrors((prev) => ({ ...prev, contrasena: null }));
-            }}
-            error={errors.contrasena}
-            required
-          />
+          <motion.div {...staggerProps(3)}>
+            <PasswordInput
+              id="contrasena"
+              name="contrasena"
+              label="Contraseña"
+              value={contrasena}
+              autoComplete={rememberMe ? "current-password" : "new-password"}
+              onChange={(e) => {
+                setContrasena(e.target.value);
+                if (errors.contrasena) setErrors((prev) => ({ ...prev, contrasena: null }));
+              }}
+              error={errors.contrasena}
+              required
+            />
+          </motion.div>
 
-          {/* Recordarme y Olvidé contraseña */}
-          <div className="flex items-center justify-between pt-1">
-            <label className="flex items-center gap-2 cursor-pointer select-none group">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded bg-[#181818] border-white/20 text-[#C9A24A] focus:ring-[#C9A24A] cursor-pointer accent-[#C9A24A]"
-              />
-              <span className="text-xs text-[#A0A0A0] group-hover:text-white transition-colors">Recordarme</span>
+          {/* Fila Recordarme & Recuperación */}
+          <motion.div
+            {...staggerProps(4)}
+            className="flex items-center justify-between gap-3 pt-1"
+          >
+            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none group">
+              <span className="relative flex items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="w-4 h-4 rounded-[5px] bg-[#0B0B0E] border border-[#F5F2EB]/22 group-hover:border-[#C9A24A]/65 peer-checked:bg-[#C9A24A] peer-checked:border-[#C9A24A] peer-focus-visible:ring-2 peer-focus-visible:ring-[#DFBC6A] peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[#0E0E11] transition-[background-color,border-color] duration-150 flex items-center justify-center">
+                  <Check
+                    className={`w-3 h-3 text-[#09090B] stroke-[3] transition-[transform,opacity] duration-150 ${
+                      rememberMe ? "opacity-100 scale-100" : "opacity-0 scale-75"
+                    }`}
+                  />
+                </span>
+              </span>
+              <span className="text-xs text-[#A19B90] group-hover:text-[#F5F2EB] transition-colors duration-150">
+                Recordarme
+              </span>
             </label>
 
             <Link
               to="/forgot-password"
-              className="text-xs text-[#C9A24A] hover:text-[#E0B85C] hover:underline font-semibold transition-colors"
+              className="auth-editorial-link text-xs text-[#C9A24A] hover:text-[#DFBC6A] font-medium transition-colors duration-150"
             >
               ¿Olvidaste tu contraseña?
             </Link>
-          </div>
+          </motion.div>
 
-          <div className="pt-2">
+          <motion.div {...staggerProps(5)} className="pt-2">
             <AuthButton loading={loading}>
-              {loading ? "INICIANDO SESIÓN..." : "INICIAR SESIÓN"}
+              {loading ? "Iniciando sesión..." : "Iniciar sesión"}
             </AuthButton>
-          </div>
+          </motion.div>
         </motion.form>
 
-        {/* Enlace para nuevo registro */}
-        <div className="mt-8 pt-6 border-t border-white/10 text-center relative z-10">
-          <span className="text-[#8E8E93] text-xs">¿Aún no tienes una cuenta? </span>
+        {/* Enlace de registro */}
+        <motion.div
+          {...staggerProps(6)}
+          className="mt-7 pt-5 border-t border-[#F5F2EB]/10 text-center relative z-10"
+        >
+          <span className="text-[#A19B90] text-xs">¿Aún no tienes una cuenta? </span>
           <Link
             to="/register"
-            className="text-[#C9A24A] hover:text-[#E0B85C] hover:underline font-bold text-xs ml-1 transition-colors"
+            className="auth-editorial-link text-[#DFBC6A] hover:text-[#F5F2EB] font-semibold text-xs ml-1.5 transition-colors duration-150"
           >
             Regístrate aquí
           </Link>
-        </div>
+        </motion.div>
       </AuthCard>
 
       {/* =================================================================== */}
-      {/* =================================================================== */}
-      {/* 2. SELECTOR DE CUENTAS DE GOOGLE (PESTAÑA OFICIAL DE GOOGLE OAUTH) */}
+      {/* SELECTOR DE CUENTAS DE GOOGLE (FLUJO COMPLETO INTACTO)              */}
       {/* =================================================================== */}
       <AnimatePresence>
         {showGoogleModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: UI_EASE }}
+            onClick={() => !googleLoading && setShowGoogleModal(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/82 backdrop-blur-md"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="w-full max-w-2xl bg-[#131314] border border-[#303134] rounded-3xl shadow-[0_25px_80px_rgba(0,0,0,0.95)] overflow-hidden text-[#e8eaed] relative flex flex-col"
+              initial={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, transform: "translateY(12px) scale(0.96)" }
+              }
+              animate={
+                shouldReduceMotion
+                  ? { opacity: 1 }
+                  : { opacity: 1, transform: "translateY(0px) scale(1)" }
+              }
+              exit={
+                shouldReduceMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, transform: "translateY(10px) scale(0.97)" }
+              }
+              transition={{ duration: 0.22, ease: UI_EASE }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-2xl bg-[#131314] border border-[#303134] rounded-3xl shadow-[0_28px_84px_rgba(0,0,0,0.95)] overflow-hidden text-[#e8eaed] relative flex flex-col"
               style={{ fontFamily: "'Google Sans', Roboto, -apple-system, sans-serif" }}
             >
               {/* Barra superior: [G] Acceder con Google + Cerrar */}
@@ -528,7 +665,8 @@ export default function Login({ onLogin }) {
                 <button
                   type="button"
                   onClick={() => setShowGoogleModal(false)}
-                  className="p-1 rounded-full text-[#9aa0a6] hover:text-[#e8eaed] hover:bg-white/10 transition-colors cursor-pointer"
+                  aria-label="Cerrar selector de cuentas de Google"
+                  className="p-1.5 rounded-full text-[#9aa0a6] hover:text-[#e8eaed] hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -539,7 +677,7 @@ export default function Login({ onLogin }) {
                 <div className="h-1 w-full bg-[#1e1f20] overflow-hidden">
                   <motion.div
                     className="h-full bg-[#8ab4f8]"
-                    animate={{ x: ["-100%", "100%"] }}
+                    animate={{ transform: ["translateX(-100%)", "translateX(250%)"] }}
                     transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                     style={{ width: "40%" }}
                   />
@@ -550,14 +688,15 @@ export default function Login({ onLogin }) {
               <div className="p-7 sm:p-9 grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
                 {/* Columna Izquierda: Logo + Título + Destino / Cuenta Seleccionada */}
                 <div className="md:col-span-5 flex flex-col justify-start">
-                  <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center p-2.5 shadow-md">
+                  <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#C9A24A]/35 flex items-center justify-center p-2 shadow-md">
                     <img
                       src="/logo.png"
                       alt="Tu Turno Barber"
                       className="w-full h-full object-contain"
                       onError={(e) => {
                         e.target.style.display = "none";
-                        e.target.parentElement.innerHTML = '<span class="text-black font-black text-sm">TTB</span>';
+                        e.target.parentElement.innerHTML =
+                          '<span class="text-[#DFBC6A] font-bold text-sm">TTB</span>';
                       }}
                     />
                   </div>
@@ -567,7 +706,6 @@ export default function Login({ onLogin }) {
                       <h2 className="text-2xl sm:text-3xl font-normal text-[#e8eaed] mt-5 leading-tight">
                         Te damos la bienvenida
                       </h2>
-                      {/* Chip de la cuenta con opción para cambiar de cuenta */}
                       <button
                         type="button"
                         onClick={() => {
@@ -583,7 +721,9 @@ export default function Login({ onLogin }) {
                         title="Cambiar de cuenta"
                       >
                         <div className="w-5 h-5 rounded-full bg-[#7b1fa2] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
-                          {selectedGoogleAccount?.nombre ? selectedGoogleAccount.nombre[0].toUpperCase() : "G"}
+                          {selectedGoogleAccount?.nombre
+                            ? selectedGoogleAccount.nombre[0].toUpperCase()
+                            : "G"}
                         </div>
                         <span className="text-xs text-[#e8eaed] font-medium truncate max-w-[170px]">
                           {selectedGoogleAccount?.email}
@@ -607,102 +747,358 @@ export default function Login({ onLogin }) {
                   )}
                 </div>
 
-                {/* Columna Derecha: Paso actual (Cuentas, Email o Contraseña) */}
+                {/* Columna Derecha: Paso actual con transición suave */}
                 <div className="md:col-span-7 flex flex-col">
-                  {/* PASO 1: INTRODUCIR CONTRASEÑA */}
-                  {googleStep === "password" ? (
-                    <form onSubmit={handleGooglePasswordSubmit} className="space-y-4">
-                      <p className="text-sm text-[#e8eaed] font-normal">
-                        Para continuar, primero verifica tu identidad
-                      </p>
+                  <AnimatePresence mode="wait">
+                    {googleStep === "password" ? (
+                      <motion.form
+                        key="google-step-password"
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, transform: "translateX(10px)" }
+                        }
+                        animate={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 1, transform: "translateX(0px)" }
+                        }
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, transform: "translateX(-10px)" }
+                        }
+                        transition={{ duration: 0.16, ease: UI_EASE }}
+                        onSubmit={handleGooglePasswordSubmit}
+                        className="space-y-4"
+                      >
+                        <p className="text-sm text-[#e8eaed] font-normal">
+                          Para continuar, primero verifica tu identidad
+                        </p>
 
-                      <div className="space-y-1.5">
-                        <div className="relative">
-                          <input
-                            type={showGooglePassword ? "text" : "password"}
-                            value={googlePassword}
-                            onChange={(e) => {
-                              setGooglePassword(e.target.value);
-                              if (googleError) setGoogleError("");
-                            }}
-                            placeholder="Introduce tu contraseña"
-                            autoFocus
-                            className={`w-full px-3.5 py-3 pr-10 text-sm rounded-lg bg-transparent border text-[#e8eaed] placeholder-[#9aa0a6]/50 focus:outline-none transition-all ${googleError
-                                ? "border-[#f28b82] focus:border-[#f28b82] focus:ring-1 focus:ring-[#f28b82]"
-                                : "border-[#5f6368] focus:border-[#8ab4f8] focus:ring-1 focus:ring-[#8ab4f8]"
+                        <div className="space-y-1.5">
+                          <div className="relative">
+                            <input
+                              type={showGooglePassword ? "text" : "password"}
+                              value={googlePassword}
+                              onChange={(e) => {
+                                setGooglePassword(e.target.value);
+                                if (googleError) setGoogleError("");
+                              }}
+                              placeholder="Introduce tu contraseña"
+                              autoFocus
+                              className={`w-full px-3.5 py-3 pr-10 text-sm rounded-lg bg-transparent border text-[#e8eaed] placeholder-[#9aa0a6]/50 focus:outline-none transition-colors ${
+                                googleError
+                                  ? "border-[#f28b82] focus:border-[#f28b82] focus:ring-1 focus:ring-[#f28b82]"
+                                  : "border-[#5f6368] focus:border-[#8ab4f8] focus:ring-1 focus:ring-[#8ab4f8]"
                               }`}
-                            required
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowGooglePassword(!showGooglePassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa0a6] hover:text-[#e8eaed] transition-colors p-1"
-                          >
-                            {showGooglePassword ? (
-                              <EyeOff className="w-4 h-4" />
-                            ) : (
-                              <Eye className="w-4 h-4" />
-                            )}
-                          </button>
+                              required
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowGooglePassword(!showGooglePassword)}
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa0a6] hover:text-[#e8eaed] transition-colors p-1 cursor-pointer"
+                            >
+                              {showGooglePassword ? (
+                                <EyeOff className="w-4 h-4" />
+                              ) : (
+                                <Eye className="w-4 h-4" />
+                              )}
+                            </button>
+                          </div>
+
+                          {googleError && (
+                            <div className="flex items-start gap-1.5 pt-1 text-xs text-[#f28b82]">
+                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                              <span>{googleError}</span>
+                            </div>
+                          )}
                         </div>
 
-                        {/* Mensaje de error estilo oficial Google */}
+                        <div className="flex items-center gap-2.5 pt-1">
+                          <input
+                            type="checkbox"
+                            id="showGooglePwdCheck"
+                            checked={showGooglePassword}
+                            onChange={(e) => setShowGooglePassword(e.target.checked)}
+                            className="w-4 h-4 rounded border-[#5f6368] bg-transparent text-[#8ab4f8] focus:ring-0 cursor-pointer accent-[#8ab4f8]"
+                          />
+                          <label
+                            htmlFor="showGooglePwdCheck"
+                            className="text-xs text-[#e8eaed] cursor-pointer select-none"
+                          >
+                            Mostrar contraseña
+                          </label>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-4">
+                          <Link
+                            to="/forgot-password"
+                            state={{ emailPreload: selectedGoogleAccount?.email }}
+                            onClick={() => setShowGoogleModal(false)}
+                            className="text-xs text-[#8ab4f8] hover:underline font-medium"
+                          >
+                            ¿Has olvidado tu contraseña?
+                          </Link>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGoogleError("");
+                                setGooglePassword("");
+                                if (accounts.length > 0) {
+                                  setGoogleStep("select");
+                                } else {
+                                  setGoogleStep("email");
+                                }
+                              }}
+                              className="text-sm text-[#8ab4f8] hover:underline font-medium px-3 py-2 cursor-pointer"
+                            >
+                              Atrás
+                            </button>
+
+                            <button
+                              type="submit"
+                              disabled={googleLoading}
+                              className="px-6 py-2.5 rounded-full bg-[#8ab4f8] text-[#001d35] font-medium text-sm hover:brightness-105 transition-[filter] cursor-pointer flex items-center gap-2 shadow-sm"
+                            >
+                              {googleLoading ? (
+                                <>
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                  <span>Verificando...</span>
+                                </>
+                              ) : (
+                                <span>Siguiente</span>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </motion.form>
+                    ) : googleStep === "select" && accounts.length > 0 ? (
+                      <motion.div
+                        key="google-step-select"
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, transform: "translateX(10px)" }
+                        }
+                        animate={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 1, transform: "translateX(0px)" }
+                        }
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, transform: "translateX(-10px)" }
+                        }
+                        transition={{ duration: 0.16, ease: UI_EASE }}
+                      >
                         {googleError && (
-                          <div className="flex items-start gap-1.5 pt-1 text-xs text-[#f28b82]">
+                          <div className="flex items-start gap-1.5 mb-3 text-xs text-[#f28b82]">
                             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                             <span>{googleError}</span>
                           </div>
                         )}
-                      </div>
+                        <div className="divide-y divide-[#303134] border-t border-b border-[#303134]">
+                          {accounts.map((acc) => {
+                            const isBarberGold = (acc.email || "")
+                              .toLowerCase()
+                              .includes("barbergoldenapp");
+                            const isSelectedLoading =
+                              googleLoading && selectedGoogleAccount?.email === acc.email;
+                            return (
+                              <div
+                                key={acc.email}
+                                className="w-full py-3.5 px-2 flex items-center justify-between text-left hover:bg-white/[0.04] transition-colors group"
+                              >
+                                <button
+                                  type="button"
+                                  disabled={googleLoading || isRemovingGoogleAccount}
+                                  onClick={() =>
+                                    !isRemovingGoogleAccount && handleChooseGoogleAccount(acc)
+                                  }
+                                  className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default"
+                                >
+                                  {isBarberGold ? (
+                                    <div className="w-8 h-8 rounded-full bg-[#7b1fa2] text-white flex items-center justify-center text-sm font-medium shrink-0">
+                                      b
+                                    </div>
+                                  ) : acc.imagen_url ? (
+                                    <img
+                                      src={acc.imagen_url}
+                                      alt={acc.nombre}
+                                      className="w-8 h-8 rounded-full object-cover shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-8 h-8 rounded-full bg-black border border-white/20 text-white flex items-center justify-center overflow-hidden shrink-0">
+                                      <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white/90">
+                                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
+                                      </svg>
+                                    </div>
+                                  )}
 
-                      {/* Checkbox Mostrar contraseña */}
-                      <div className="flex items-center gap-2.5 pt-1">
-                        <input
-                          type="checkbox"
-                          id="showGooglePwdCheck"
-                          checked={showGooglePassword}
-                          onChange={(e) => setShowGooglePassword(e.target.checked)}
-                          className="w-4 h-4 rounded border-[#5f6368] bg-transparent text-[#8ab4f8] focus:ring-0 cursor-pointer accent-[#8ab4f8]"
-                        />
-                        <label
-                          htmlFor="showGooglePwdCheck"
-                          className="text-xs text-[#e8eaed] cursor-pointer select-none"
-                        >
-                          Mostrar contraseña
-                        </label>
-                      </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-medium text-[#e8eaed] group-hover:text-white transition-colors truncate">
+                                      {acc.nombre}
+                                    </div>
+                                    <div className="text-xs text-[#9aa0a6] truncate">
+                                      {acc.email}
+                                    </div>
+                                  </div>
 
-                      <div className="flex items-center justify-between pt-4">
-                        <Link
-                          to="/forgot-password"
-                          state={{ emailPreload: selectedGoogleAccount?.email }}
-                          onClick={() => setShowGoogleModal(false)}
-                          className="text-xs text-[#8ab4f8] hover:underline font-medium"
-                        >
-                          ¿Has olvidado tu contraseña?
-                        </Link>
+                                  {isSelectedLoading && (
+                                    <Loader2 className="w-4 h-4 animate-spin text-[#8ab4f8] shrink-0 ml-2" />
+                                  )}
+                                </button>
 
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGoogleError("");
-                              setGooglePassword("");
-                              if (accounts.length > 0) {
-                                setGoogleStep("select");
-                              } else {
-                                setGoogleStep("email");
-                              }
+                                {isRemovingGoogleAccount && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleRemoveAccount(e, acc.email)}
+                                    title="Quitar esta cuenta de este dispositivo"
+                                    className="p-1.5 rounded-full hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors ml-2 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+
+                          {!isRemovingGoogleAccount ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={googleLoading}
+                                onClick={() => {
+                                  setNewGoogleEmail("");
+                                  setGoogleError("");
+                                  setGoogleStep("email");
+                                }}
+                                className="w-full py-3.5 px-2 flex items-center gap-3.5 text-left hover:bg-white/[0.04] transition-colors cursor-pointer group"
+                              >
+                                <div className="w-8 h-8 rounded-full border border-[#5f6368] flex items-center justify-center text-[#9aa0a6] group-hover:text-[#e8eaed] group-hover:border-[#8ab4f8] transition-colors shrink-0">
+                                  <User className="w-4 h-4" />
+                                </div>
+                                <span className="text-sm font-medium text-[#e8eaed] group-hover:text-white transition-colors">
+                                  Usar otra cuenta
+                                </span>
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={googleLoading}
+                                onClick={() => setIsRemovingGoogleAccount(true)}
+                                className="w-full py-3 px-2 flex items-center gap-3.5 text-left hover:bg-white/[0.04] transition-colors cursor-pointer group"
+                              >
+                                <div className="w-8 h-8 rounded-full border border-[#5f6368] flex items-center justify-center text-[#9aa0a6] group-hover:text-[#e8eaed] transition-colors shrink-0">
+                                  <MinusCircle className="w-4 h-4" />
+                                </div>
+                                <span className="text-sm font-medium text-[#9aa0a6] group-hover:text-[#e8eaed] transition-colors">
+                                  Quitar una cuenta
+                                </span>
+                              </button>
+                            </>
+                          ) : (
+                            <div className="py-3 px-2 flex items-center justify-between">
+                              <span className="text-xs text-[#9aa0a6]">
+                                Pulsa el icono de eliminar en la cuenta que deseas quitar.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setIsRemovingGoogleAccount(false)}
+                                className="px-4 py-1.5 text-xs font-medium text-[#8ab4f8] hover:bg-[#8ab4f8]/10 rounded-full transition-colors cursor-pointer"
+                              >
+                                Listo
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <p className="text-xs text-[#9aa0a6] mt-6 leading-relaxed">
+                          Antes de usar Tu Turno Barber, revisa su{" "}
+                          <span className="text-[#8ab4f8] hover:underline cursor-pointer">
+                            Política de Privacidad
+                          </span>{" "}
+                          y{" "}
+                          <span className="text-[#8ab4f8] hover:underline cursor-pointer">
+                            Condiciones del Servicio
+                          </span>
+                          .
+                        </p>
+                      </motion.div>
+                    ) : (
+                      <motion.form
+                        key="google-step-email"
+                        initial={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, transform: "translateX(10px)" }
+                        }
+                        animate={
+                          shouldReduceMotion
+                            ? { opacity: 1 }
+                            : { opacity: 1, transform: "translateX(0px)" }
+                        }
+                        exit={
+                          shouldReduceMotion
+                            ? { opacity: 0 }
+                            : { opacity: 0, transform: "translateX(-10px)" }
+                        }
+                        transition={{ duration: 0.16, ease: UI_EASE }}
+                        onSubmit={handleVerifyNewEmail}
+                        className="space-y-4"
+                      >
+                        <div className="space-y-1.5">
+                          <label className="block text-xs text-[#9aa0a6] font-medium">
+                            Correo electrónico o teléfono
+                          </label>
+                          <input
+                            type="email"
+                            value={newGoogleEmail}
+                            onChange={(e) => {
+                              setNewGoogleEmail(e.target.value);
+                              if (googleError) setGoogleError("");
                             }}
-                            className="text-sm text-[#8ab4f8] hover:underline font-medium px-3 py-2 cursor-pointer"
-                          >
-                            Atrás
-                          </button>
+                            placeholder="ejemplo@gmail.com"
+                            autoFocus
+                            className={`w-full px-3.5 py-3 text-sm rounded-lg bg-transparent border text-[#e8eaed] placeholder-[#9aa0a6]/50 focus:outline-none transition-colors ${
+                              googleError
+                                ? "border-[#f28b82] focus:border-[#f28b82] focus:ring-1 focus:ring-[#f28b82]"
+                                : "border-[#5f6368] focus:border-[#8ab4f8] focus:ring-1 focus:ring-[#8ab4f8]"
+                            }`}
+                            required
+                          />
 
+                          {googleError && (
+                            <div className="flex items-start gap-1.5 pt-1 text-xs text-[#f28b82]">
+                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                              <span>{googleError}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-4">
+                          {accounts.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGoogleError("");
+                                setGoogleStep("select");
+                              }}
+                              className="text-sm text-[#8ab4f8] hover:underline font-medium cursor-pointer"
+                            >
+                              Atrás
+                            </button>
+                          ) : (
+                            <div />
+                          )}
                           <button
                             type="submit"
                             disabled={googleLoading}
-                            className="px-6 py-2.5 rounded-full bg-[#8ab4f8] text-[#001d35] font-medium text-sm hover:brightness-105 transition-all cursor-pointer flex items-center gap-2 shadow-sm"
+                            className="px-6 py-2.5 rounded-full bg-[#8ab4f8] text-[#001d35] font-medium text-sm hover:brightness-105 transition-[filter] cursor-pointer flex items-center gap-2 shadow-sm"
                           >
                             {googleLoading ? (
                               <>
@@ -714,225 +1110,26 @@ export default function Login({ onLogin }) {
                             )}
                           </button>
                         </div>
-                      </div>
-                    </form>
-                  ) : googleStep === "select" && accounts.length > 0 ? (
-                    /* PASO 2: LISTA DE CUENTAS GUARDADAS EN EL DISPOSITIVO */
-                    <>
-                      {googleError && (
-                        <div className="flex items-start gap-1.5 mb-3 text-xs text-[#f28b82]">
-                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>{googleError}</span>
-                        </div>
-                      )}
-                      <div className="divide-y divide-[#303134] border-t border-b border-[#303134]">
-                        {accounts.map((acc) => {
-                          const isBarberGold = (acc.email || "").toLowerCase().includes("barbergoldenapp");
-                          const isSelectedLoading = googleLoading && selectedGoogleAccount?.email === acc.email;
-                          return (
-                            <div
-                              key={acc.email}
-                              className="w-full py-3.5 px-2 flex items-center justify-between text-left hover:bg-white/[0.04] transition-colors group"
-                            >
-                              <button
-                                type="button"
-                                disabled={googleLoading || isRemovingGoogleAccount}
-                                onClick={() => !isRemovingGoogleAccount && handleChooseGoogleAccount(acc)}
-                                className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default"
-                              >
-                                {isBarberGold ? (
-                                  <div className="w-8 h-8 rounded-full bg-[#7b1fa2] text-white flex items-center justify-center text-sm font-medium shrink-0">
-                                    b
-                                  </div>
-                                ) : acc.imagen_url ? (
-                                  <img
-                                    src={acc.imagen_url}
-                                    alt={acc.nombre}
-                                    className="w-8 h-8 rounded-full object-cover shrink-0"
-                                  />
-                                ) : (
-                                  <div className="w-8 h-8 rounded-full bg-black border border-white/20 text-white flex items-center justify-center overflow-hidden shrink-0">
-                                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white/90">
-                                      <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
-                                    </svg>
-                                  </div>
-                                )}
 
-                                <div className="min-w-0 flex-1">
-                                  <div className="text-sm font-medium text-[#e8eaed] group-hover:text-white transition-colors truncate">
-                                    {acc.nombre}
-                                  </div>
-                                  <div className="text-xs text-[#9aa0a6] truncate">
-                                    {acc.email}
-                                  </div>
-                                </div>
-
-                                {isSelectedLoading && (
-                                  <Loader2 className="w-4 h-4 animate-spin text-[#8ab4f8] shrink-0 ml-2" />
-                                )}
-                              </button>
-
-                              {isRemovingGoogleAccount && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleRemoveAccount(e, acc.email)}
-                                  title="Quitar esta cuenta de este dispositivo"
-                                  className="p-1.5 rounded-full hover:bg-red-500/20 text-red-400 hover:text-red-300 transition-colors ml-2 cursor-pointer"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-
-                        {!isRemovingGoogleAccount ? (
-                          <>
-                            {/* Fila: Usar otra cuenta */}
-                            <button
-                              type="button"
-                              disabled={googleLoading}
-                              onClick={() => {
-                                setNewGoogleEmail("");
-                                setGoogleError("");
-                                setGoogleStep("email");
-                              }}
-                              className="w-full py-3.5 px-2 flex items-center gap-3.5 text-left hover:bg-white/[0.04] transition-colors cursor-pointer group"
-                            >
-                              <div className="w-8 h-8 rounded-full border border-[#5f6368] flex items-center justify-center text-[#9aa0a6] group-hover:text-[#e8eaed] group-hover:border-[#8ab4f8] transition-colors shrink-0">
-                                <User className="w-4 h-4" />
-                              </div>
-                              <span className="text-sm font-medium text-[#e8eaed] group-hover:text-white transition-colors">
-                                Usar otra cuenta
-                              </span>
-                            </button>
-
-                            {/* Fila: Quitar una cuenta */}
-                            <button
-                              type="button"
-                              disabled={googleLoading}
-                              onClick={() => setIsRemovingGoogleAccount(true)}
-                              className="w-full py-3 px-2 flex items-center gap-3.5 text-left hover:bg-white/[0.04] transition-colors cursor-pointer group"
-                            >
-                              <div className="w-8 h-8 rounded-full border border-[#5f6368] flex items-center justify-center text-[#9aa0a6] group-hover:text-[#e8eaed] transition-colors shrink-0">
-                                <MinusCircle className="w-4 h-4" />
-                              </div>
-                              <span className="text-sm font-medium text-[#9aa0a6] group-hover:text-[#e8eaed] transition-colors">
-                                Quitar una cuenta
-                              </span>
-                            </button>
-                          </>
-                        ) : (
-                          <div className="py-3 px-2 flex items-center justify-between">
-                            <span className="text-xs text-[#9aa0a6]">
-                              Pulsa el icono de eliminar en la cuenta que deseas quitar.
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setIsRemovingGoogleAccount(false)}
-                              className="px-4 py-1.5 text-xs font-medium text-[#8ab4f8] hover:bg-[#8ab4f8]/10 rounded-full transition-colors cursor-pointer"
-                            >
-                              Listo
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <p className="text-xs text-[#9aa0a6] mt-6 leading-relaxed">
-                        Antes de usar Tu Turno Barber, revisa su{" "}
-                        <span className="text-[#8ab4f8] hover:underline cursor-pointer">
-                          Política de Privacidad
-                        </span>{" "}
-                        y{" "}
-                        <span className="text-[#8ab4f8] hover:underline cursor-pointer">
-                          Condiciones del Servicio
-                        </span>
-                        .
-                      </p>
-                    </>
-                  ) : (
-                    /* PASO 3: INGRESAR OTRA CUENTA (VERIFICACIÓN 100% REAL DE CORREO) */
-                    <form onSubmit={handleVerifyNewEmail} className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="block text-xs text-[#9aa0a6] font-medium">
-                          Correo electrónico o teléfono
-                        </label>
-                        <input
-                          type="email"
-                          value={newGoogleEmail}
-                          onChange={(e) => {
-                            setNewGoogleEmail(e.target.value);
-                            if (googleError) setGoogleError("");
-                          }}
-                          placeholder="ejemplo@gmail.com"
-                          autoFocus
-                          className={`w-full px-3.5 py-3 text-sm rounded-lg bg-transparent border text-[#e8eaed] placeholder-[#9aa0a6]/50 focus:outline-none transition-all ${googleError
-                              ? "border-[#f28b82] focus:border-[#f28b82] focus:ring-1 focus:ring-[#f28b82]"
-                              : "border-[#5f6368] focus:border-[#8ab4f8] focus:ring-1 focus:ring-[#8ab4f8]"
-                            }`}
-                          required
-                        />
-
-                        {/* Mensaje de error estilo Google */}
-                        {googleError && (
-                          <div className="flex items-start gap-1.5 pt-1 text-xs text-[#f28b82]">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                            <span>{googleError}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center justify-between pt-4">
-                        {accounts.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGoogleError("");
-                              setGoogleStep("select");
-                            }}
-                            className="text-sm text-[#8ab4f8] hover:underline font-medium cursor-pointer"
+                        <p className="text-xs text-[#9aa0a6] pt-3">
+                          ¿No tienes una cuenta registrada en Tu Turno Barber?{" "}
+                          <Link
+                            to="/register"
+                            onClick={() => setShowGoogleModal(false)}
+                            className="text-[#8ab4f8] hover:underline font-medium"
                           >
-                            Atrás
-                          </button>
-                        ) : (
-                          <div />
-                        )}
-                        <button
-                          type="submit"
-                          disabled={googleLoading}
-                          className="px-6 py-2.5 rounded-full bg-[#8ab4f8] text-[#001d35] font-medium text-sm hover:brightness-105 transition-all cursor-pointer flex items-center gap-2 shadow-sm"
-                        >
-                          {googleLoading ? (
-                            <>
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                              <span>Verificando...</span>
-                            </>
-                          ) : (
-                            <span>Siguiente</span>
-                          )}
-                        </button>
-                      </div>
-
-                      <p className="text-xs text-[#9aa0a6] pt-3">
-                        ¿No tienes una cuenta registrada en Tu Turno Barber?{" "}
-                        <Link
-                          to="/register"
-                          onClick={() => setShowGoogleModal(false)}
-                          className="text-[#8ab4f8] hover:underline font-medium"
-                        >
-                          Crear cuenta
-                        </Link>
-                      </p>
-                    </form>
-                  )}
+                            Crear cuenta
+                          </Link>
+                        </p>
+                      </motion.form>
+                    )}
+                  </AnimatePresence>
                 </div>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </>
   );
 }
-
-

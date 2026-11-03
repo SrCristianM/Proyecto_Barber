@@ -1,140 +1,102 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { Plus, Minus, HelpCircle, MessageCircle } from "lucide-react";
-import { Link } from "react-router";
+import { Plus, Minus } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
 const FAQS = [
   {
-    id: 1,
-    question: "¿Necesito reservar cita previa o puedo llegar sin cita?",
-    answer:
-      "Recomendamos siempre reservar a través de nuestra plataforma web para garantizar tu horario sin esperas. Sin embargo, si tenemos cupo disponible, con gusto te atenderemos por orden de llegada.",
+    q: "¿Cómo funciona la reserva de turnos en línea?",
+    a: "Eliges el servicio o paquete, seleccionas a tu maestro barbero preferido y escoges entre los horarios libres en tiempo real. Tu turno queda bloqueado al instante sin llamadas ni esperas."
   },
   {
-    id: 2,
-    question: "¿Qué métodos de pago aceptan?",
-    answer:
-      "Aceptamos todos los medios de pago: Efectivo, Tarjetas de Débito y Crédito (Visa, Mastercard, American Express), Transferencias bancarias y billeteras digitales.",
+    q: "¿Puedo cancelar o reprogramar mi cita si surge un imprevisto?",
+    a: "Sí. Desde tu Portal de Cliente o mediante el enlace interactivo de recordatorio puedes confirmar, reprogramar o cancelar tu cita fácilmente respetando la anticipación sugerida."
   },
   {
-    id: 3,
-    question: "¿Con cuánta anticipación puedo cancelar o reagendar mi turno?",
-    answer:
-      "Puedes reagendar o cancelar tu turno directamente desde tu panel de usuario con al menos 2 horas de anticipación sin ningún tipo de penalidad ni recargo.",
+    q: "¿Qué incluye cada servicio de corte o barba?",
+    a: "Todos nuestros rituales incluyen diagnóstico morfológico inicial, ejecución con herramientas esterilizadas grado clínico y estilizado final con productos profesionales de nuestra boutique."
   },
   {
-    id: 4,
-    question: "¿Qué incluye la experiencia de corte o barba?",
-    answer:
-      "Todos nuestros servicios incluyen asesoramiento de visagismo personalizado, toallas calientes aromatizadas, bebida de cortesía (café de especialidad, agua o cerveza premium) y productos de finalizado de alta gama.",
+    q: "¿Atienden sin cita previa?",
+    a: "Recibimos clientes espontáneos según disponibilidad inmediata en sala, pero recomendamos reservar en línea para garantizarte cero tiempo de espera con tu barbero de cabecera."
   },
   {
-    id: 5,
-    question: "¿Tienen paquetes especiales para novios o grupos?",
-    answer:
-      "¡Sí! Contamos con experiencias exclusivas a puerta cerrada para novios, padrinos y eventos empresariales. Puedes escribirnos directamente a través de WhatsApp para coordinar tu paquete a medida.",
-  },
+    q: "¿Qué métodos de pago aceptan en el estudio?",
+    a: "Aceptamos efectivo, transferencias inmediatas (Nequi, Daviplata, códigos QR) y tarjetas débito o crédito directamente en recepción al finalizar tu servicio."
+  }
 ];
 
 export default function FaqSection() {
-  const [openId, setOpenId] = useState(1);
-
-  const toggleFaq = (id) => {
-    setOpenId(openId === id ? null : id);
-  };
+  const [openIdx, setOpenIdx] = useState(0);
+  const shouldReduceMotion = useReducedMotion();
 
   return (
-    <section className="py-24 bg-[#0A0A0A] relative overflow-hidden">
-      {/* Background ambient glow */}
-      <div className="ambient-glow-gold w-[400px] h-[400px] top-1/4 right-0 opacity-15" />
-
-      <div className="max-w-4xl mx-auto px-6 relative z-10">
-
-        {/* Section Header */}
-        <div className="text-center max-w-xl mx-auto mb-16">
-          <div className="flex items-center justify-center gap-3 mb-3">
-            <div className="w-8 h-[2px] bg-[#C9A24A]" />
-            <span className="text-[#C9A24A] text-xs font-bold tracking-[0.25em] uppercase">
-              RESOLVEMOS TUS DUDAS
-            </span>
-            <div className="w-8 h-[2px] bg-[#C9A24A]" />
+    <section className="py-24 sm:py-32 bg-[#09090B]">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        {/* Left Sticky Header */}
+        <div className="lg:col-span-5 lg:sticky lg:top-28">
+          <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+            07 / Consultas Frecuentes
           </div>
-          <h2 className="text-white text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Preguntas <span className="text-gold-gradient">Frecuentes</span>
+          <h2 className="font-editorial-serif text-4xl sm:text-5xl font-semibold text-[#F5F2EB] leading-[1.04] mb-4">
+            Todo claro antes de{" "}
+            <span className="italic font-medium text-[#DFBC6A]">tomar asiento.</span>
           </h2>
-          <p className="text-[#8E8E93] text-sm mt-3">
-            Todo lo que necesitas saber antes de tu visita a Tu Turno Barbería.
+          <p className="text-sm sm:text-base text-[#A19B90] max-w-sm leading-relaxed">
+            Respuestas directas sobre reservas, puntualidad, protocolos de higiene y pagos en
+            sala.
           </p>
         </div>
 
-        {/* FAQ Accordion List */}
-        <div className="space-y-4">
-          {FAQS.map((faq) => {
-            const isOpen = openId === faq.id;
+        {/* Right Architectural Hairline Accordion */}
+        <div className="lg:col-span-7 divide-y divide-[#F5F2EB]/10 border-t border-b border-[#F5F2EB]/10">
+          {FAQS.map((item, idx) => {
+            const isOpen = openIdx === idx;
             return (
-              <motion.div
-                key={faq.id}
-                initial={false}
-                className={`rounded-2xl border transition-colors duration-300 overflow-hidden ${isOpen
-                  ? "bg-[#141414] border-[#C9A24A]/60 shadow-[0_10px_25px_rgba(201,162,74,0.1)]"
-                  : "bg-[#111111] border-white/10 hover:border-white/20"
-                  }`}
-              >
+              <div key={item.q}>
                 <button
-                  onClick={() => toggleFaq(faq.id)}
-                  className="w-full p-6 text-left flex items-center justify-between gap-4 cursor-pointer"
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenIdx(isOpen ? -1 : idx)}
+                  className="w-full py-6 flex items-start justify-between gap-6 text-left group cursor-pointer"
                 >
-                  <span className="text-white font-bold text-sm sm:text-base leading-snug">
-                    {faq.question}
-                  </span>
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${isOpen
-                      ? "bg-[#C9A24A] text-black"
-                      : "bg-white/5 text-[#8E8E93]"
+                  <div className="flex items-baseline gap-4">
+                    <span className="font-editorial-mono text-xs text-[#C9A24A] shrink-0">
+                      0{idx + 1}
+                    </span>
+                    <span
+                      className={`text-base sm:text-lg font-medium transition-colors ${
+                        isOpen
+                          ? "text-[#DFBC6A]"
+                          : "text-[#F5F2EB] group-hover:text-[#DFBC6A]"
                       }`}
-                  >
-                    {isOpen ? <Minus className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    >
+                      {item.q}
+                    </span>
                   </div>
+
+                  <span className="mt-1 w-7 h-7 rounded-full border border-[#F5F2EB]/15 flex items-center justify-center text-[#A19B90] group-hover:border-[#C9A24A] group-hover:text-[#C9A24A] transition-colors shrink-0">
+                    {isOpen ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  </span>
                 </button>
 
                 <AnimatePresence initial={false}>
                   {isOpen && (
                     <motion.div
-                      initial={{ height: 0, opacity: 0 }}
+                      initial={shouldReduceMotion ? false : { height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.3, ease: "easeInOut" }}
+                      exit={shouldReduceMotion ? undefined : { height: 0, opacity: 0 }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
                     >
-                      <div className="px-6 pb-6 pt-1 text-[#9E9E9E] text-xs sm:text-sm leading-relaxed border-t border-white/5">
-                        {faq.answer}
-                      </div>
+                      <p className="pb-6 pl-8 pr-6 text-sm text-[#A19B90] leading-relaxed">
+                        {item.a}
+                      </p>
                     </motion.div>
                   )}
                 </AnimatePresence>
-              </motion.div>
+              </div>
             );
           })}
-        </div>
-
-        {/* Still have questions banner */}
-        <div className="mt-12 p-6 rounded-2xl bg-[#141414] border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-          <div className="flex items-center gap-3">
-            <HelpCircle className="w-6 h-6 text-[#C9A24A] flex-shrink-0" />
-            <div>
-              <h4 className="text-white font-bold text-sm">¿Tienes alguna otra consulta?</h4>
-              <p className="text-[#7A7A7A] text-xs">Nuestro equipo está disponible para asesorarte de inmediato.</p>
-            </div>
-          </div>
-
-          <a
-            href="https://wa.me/"
-            target="_blank"
-            rel="noreferrer"
-            className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-[#C9A24A] text-white hover:text-black border border-white/10 hover:border-[#C9A24A] font-bold text-xs tracking-wider transition-all flex items-center gap-2"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>ESCRIBIR POR WHATSAPP</span>
-          </a>
         </div>
       </div>
     </section>

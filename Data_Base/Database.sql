@@ -110,7 +110,10 @@ CREATE TABLE `cita` (
   `id_barbero` int NOT NULL,
   `fecha` date NOT NULL,
   `hora` time NOT NULL,
-  `estado` enum('Programada','Completada','Cancelada','Reprogramada') COLLATE utf8mb4_spanish_ci NOT NULL DEFAULT 'Programada',
+  `estado` enum('Programada','Confirmada','En Proceso','Completada','Cancelada','Cancelada por Cliente','Reprogramada') COLLATE utf8mb4_spanish_ci NOT NULL DEFAULT 'Programada',
+  `recordatorio_whatsapp_enviado` tinyint(1) NOT NULL DEFAULT '0',
+  `fecha_recordatorio_whatsapp` datetime DEFAULT NULL,
+  `token_reagendar` varchar(64) COLLATE utf8mb4_spanish_ci DEFAULT NULL,
   `fecha_registro` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_cita`),
   UNIQUE KEY `uq_cita_barbero_fechahora` (`id_barbero`,`fecha`,`hora`),
@@ -171,6 +174,8 @@ CREATE TABLE `cliente` (
   `id_usuario` int NOT NULL,
   `nivel_fidelidad` varchar(30) COLLATE utf8mb4_spanish_ci NOT NULL DEFAULT 'Nuevo',
   `direccion` varchar(255) COLLATE utf8mb4_spanish_ci DEFAULT NULL,
+  `autoriza_whatsapp` tinyint(1) NOT NULL DEFAULT '0',
+  `fecha_autorizacion_whatsapp` datetime DEFAULT CURRENT_TIMESTAMP,
   `estado` tinyint(1) NOT NULL DEFAULT '1',
   PRIMARY KEY (`id_cliente`),
   UNIQUE KEY `id_usuario` (`id_usuario`),
@@ -585,6 +590,12 @@ CREATE TABLE `usuario` (
   `id_rol` int NOT NULL,
   `estado` tinyint(1) NOT NULL DEFAULT '1',
   `fecha_registro` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `imagen_url` longtext COLLATE utf8mb4_spanish_ci DEFAULT NULL,
+  `token_invitacion` varchar(128) COLLATE utf8mb4_spanish_ci DEFAULT NULL,
+  `fecha_expiracion_invitacion` datetime DEFAULT NULL,
+  `cuenta_activada` tinyint(1) NOT NULL DEFAULT '1',
+  `eliminado` tinyint(1) NOT NULL DEFAULT '0',
+  `fecha_eliminacion` datetime DEFAULT NULL,
   PRIMARY KEY (`id_usuario`),
   UNIQUE KEY `correo` (`correo`),
   UNIQUE KEY `idx_usuario_documento` (`documento`),
@@ -726,7 +737,6 @@ CREATE TABLE `abastecimiento_detalle` (
   KEY `fk_abastecimiento_detalle_abastecimiento` (`id_abastecimiento`),
   KEY `fk_abastecimiento_detalle_producto` (`id_producto`),
   CONSTRAINT `fk_abastecimiento_detalle_abastecimiento` FOREIGN KEY (`id_abastecimiento`) REFERENCES `abastecimiento` (`id_abastecimiento`) ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT `fk_abastecimiento_detalle_producto` FOREIGN KEY (`id_producto`) REFERENCES `producto` (`id_producto`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `chk_abastecimiento_detalle_cantidad` CHECK ((`cantidad` > 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -815,6 +825,25 @@ CREATE TABLE `historial_reposicion` (
   CONSTRAINT `fk_historial_insumo` FOREIGN KEY (`id_insumo`) REFERENCES `insumo_bodega` (`id_insumo`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 
+
+--
+-- Table structure for table movimiento_bodega
+--
+
+DROP TABLE IF EXISTS movimiento_bodega;
+CREATE TABLE movimiento_bodega (
+  id_movimiento int NOT NULL AUTO_INCREMENT,
+  id_insumo int NOT NULL,
+  tipo_movimiento varchar(50) COLLATE utf8mb4_spanish_ci NOT NULL,
+  cantidad int NOT NULL,
+  stock_anterior int NOT NULL,
+  stock_nuevo int NOT NULL,
+  observaciones text COLLATE utf8mb4_spanish_ci NOT NULL,
+  fecha_movimiento datetime NOT NULL,
+  PRIMARY KEY (id_movimiento),
+  KEY fk_movimientobodega_insumo (id_insumo),
+  CONSTRAINT fk_movimientobodega_insumo FOREIGN KEY (id_insumo) REFERENCES insumo_bodega (id_insumo) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -826,3 +855,37 @@ CREATE TABLE `historial_reposicion` (
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
 -- Dump completed on 2026-07-20 21:17:05
+
+--
+-- Table structure for table `especialidad`
+--
+
+DROP TABLE IF EXISTS `especialidad`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `especialidad` (
+  `id_especialidad` int NOT NULL AUTO_INCREMENT,
+  `nombre` varchar(100) COLLATE utf8mb4_spanish_ci NOT NULL,
+  `descripcion` text COLLATE utf8mb4_spanish_ci,
+  `estado` tinyint(1) NOT NULL DEFAULT '1',
+  `fecha_creacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_especialidad`),
+  UNIQUE KEY `nombre` (`nombre`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `especialidad`
+--
+
+LOCK TABLES `especialidad` WRITE;
+/*!40000 ALTER TABLE `especialidad` DISABLE KEYS */;
+INSERT INTO `especialidad` VALUES 
+(1,'Corte Clásico','Técnicas tradicionales a tijera y máquina con acabados pulidos, limpios y peinados de salón.',1,NOW()),
+(2,'Diseño y Color','Decoloración profesional, matices, tintes de fantasía y líneas o grecas artísticas grabadas.',1,NOW()),
+(3,'Barba Premium','Perfilado milimétrico a navaja, ritual de toalla caliente, hidratación profunda con aceites y bálsamo.',1,NOW()),
+(4,'Corte Moderno','Degradados de tendencia (Low, Mid, High Fade, Taper Fade), Mullet, Buzz Cut y texturizado superior.',1,NOW()),
+(5,'Barbería Completa','Servicio integral con corte de cabello personalizado, lavado premium y perfilado de barba completo.',1,NOW()),
+(6,'Afeitado Tradicional','Afeitado clásico al ras con espuma cremosa caliente, masaje facial calmante y bálsamo anti-irritación.',1,NOW());
+/*!40000 ALTER TABLE `especialidad` ENABLE KEYS */;
+UNLOCK TABLES;

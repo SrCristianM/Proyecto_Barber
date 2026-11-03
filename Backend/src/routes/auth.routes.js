@@ -21,6 +21,8 @@ router.post("/google", authLimiter, AuthController.googleLogin);
 router.post("/register", authLimiter, validate(registerValidation), AuthController.register);
 router.post("/forgot-password", authLimiter, validate(forgotPasswordValidation), AuthController.forgotPassword);
 router.post("/reset-password", authLimiter, validate(resetPasswordValidation), AuthController.resetPassword);
+router.get("/invitation/:token", authLimiter, AuthController.getInvitationInfo);
+router.post("/invitation/:token/activate", authLimiter, AuthController.activateAccount);
 router.get("/me", authenticate, AuthController.getProfile);
 router.put("/profile", authenticate, validate(updateProfileValidation), AuthController.updateProfile);
 router.put("/change-password", authenticate, validate(changePasswordValidation), AuthController.changePassword);

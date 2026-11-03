@@ -73,7 +73,8 @@ export default function SearchableSelect({
 
   // Encontrar la opción seleccionada actual
   const selectedOption = normalizedOptions.find((opt) => {
-    if (value === null || value === undefined || value === "") return false;
+    if (value === null || value === undefined) return false;
+    if (value === "" && opt.value !== "") return false;
     return String(opt.value) === String(value);
   });
 
@@ -87,6 +88,7 @@ export default function SearchableSelect({
   });
 
   const [openUpward, setOpenUpward] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
 
   const handleSelect = (val) => {
     onChange?.(val);
@@ -105,10 +107,17 @@ export default function SearchableSelect({
     if (!isOpen && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
-      if (spaceBelow < 240 && rect.top > 240) {
+      if (spaceBelow < 250 && rect.top > 250) {
         setOpenUpward(true);
       } else {
         setOpenUpward(false);
+      }
+
+      // Si está en el tercio derecho o se desbordaría a la derecha
+      if (rect.left + 280 > window.innerWidth || rect.right > window.innerWidth - 60) {
+        setAlignRight(true);
+      } else {
+        setAlignRight(false);
       }
     }
     setIsOpen((prev) => !prev);
@@ -123,7 +132,7 @@ export default function SearchableSelect({
 
   return (
     <div
-      className={`relative w-full ${className}`}
+      className={`relative w-full ${isOpen ? "z-50" : "z-10"} ${className}`}
       ref={containerRef}
       id={id ? `container-${id}` : undefined}
     >
@@ -196,9 +205,9 @@ export default function SearchableSelect({
         />
       )}
 
-      {/* Menú flotante desplegable */}
+      {/* Menú flotante desplegable con fondo 100% sólido opaco y sombra profunda */}
       {isOpen && !disabled && (
-        <div className={`absolute z-50 left-0 right-0 ${openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"} bg-card dark:bg-[#151921] border border-border/70 rounded-2xl shadow-2xl overflow-hidden p-1.5 animate-in fade-in-0 zoom-in-95 duration-150`}>
+        <div className={`absolute z-50 ${alignRight ? "right-0" : "left-0"} min-w-full w-max max-w-[min(92vw,360px)] ${openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"} bg-white dark:bg-[#151921] border border-border/80 rounded-2xl shadow-2xl overflow-hidden p-1.5 animate-in fade-in-0 zoom-in-95 duration-150`}>
           {/* Barra de búsqueda interactiva (solo si showSearch es true) */}
           {showSearch && (
             <div className="p-1.5 mb-1 bg-muted/20 rounded-xl">
@@ -234,7 +243,10 @@ export default function SearchableSelect({
               </div>
             ) : (
               filteredOptions.map((opt) => {
-                const isSelected = value !== null && value !== undefined && value !== "" && String(opt.value) === String(value);
+                const isSelected =
+                  value !== null &&
+                  value !== undefined &&
+                  (value === "" ? opt.value === "" : String(opt.value) === String(value));
                 return (
                   <div
                     key={String(opt.value)}

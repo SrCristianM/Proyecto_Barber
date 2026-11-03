@@ -249,7 +249,7 @@ export default function BarberRestockModal({
               placeholder="Buscar insumo..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-card border border-border/50 text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-[#DFB755] transition-colors"
+              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/70 hover:border-primary/50 focus:border-primary text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all shadow-xs"
             />
           </div>
         </div>

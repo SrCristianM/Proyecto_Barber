@@ -221,25 +221,35 @@ export class AppointmentsService {
     return { id_cita: Number(id), estado: newStatus };
   }
 
-  static async cancelAppointment(id) {
+  static async cancelAppointment(id, canceladoPor = null) {
     const apt = await AppointmentsRepository.findById(id);
-    const result = await this.updateAppointmentStatus(id, "Cancelada");
+    const targetStatus = canceladoPor === "cliente" ? "Cancelada por Cliente" : "Cancelada";
+    const result = await this.updateAppointmentStatus(id, targetStatus);
     if (apt) {
       try {
+        const title = canceladoPor === "cliente" ? "Cita cancelada por el cliente" : "Cita cancelada";
+        const descSuffix = canceladoPor === "cliente" ? " fue cancelada por el cliente." : " ha sido cancelada.";
         NotificationsService.createCustomNotification({
           type: "appointment",
-          title: "Cita cancelada",
-          description: `La cita del ${formatNotificationDate(apt.fecha)} a las ${formatNotificationTime(apt.hora)} ha sido cancelada.`,
+          title,
+          description: `La cita de ${apt.cliente_nombre || "Cliente"} del ${formatNotificationDate(apt.fecha)} a las ${formatNotificationTime(apt.hora)}${descSuffix}`,
           id_rol: ROLES.ADMIN,
-          route: "/admin/citas"
+          route: "/dashboard/appointments"
+        });
+        NotificationsService.createCustomNotification({
+          type: "appointment",
+          title,
+          description: `La cita de ${apt.cliente_nombre || "Cliente"} del ${formatNotificationDate(apt.fecha)} a las ${formatNotificationTime(apt.hora)}${descSuffix}`,
+          id_rol: ROLES.RECEPCIONISTA,
+          route: "/dashboard/appointments"
         });
         if (apt.id_barbero) {
           const barber = await BarbersRepository.findById(apt.id_barbero);
           if (barber?.id_usuario) {
             NotificationsService.createCustomNotification({
               type: "appointment",
-              title: "Cita cancelada",
-              description: `Tu cita del ${formatNotificationDate(apt.fecha)} a las ${formatNotificationTime(apt.hora)} ha sido cancelada.`,
+              title,
+              description: `Tu cita con ${apt.cliente_nombre || "Cliente"} del ${formatNotificationDate(apt.fecha)} a las ${formatNotificationTime(apt.hora)}${descSuffix}`,
               id_usuario: barber.id_usuario,
               route: "/barbero/agenda"
             });

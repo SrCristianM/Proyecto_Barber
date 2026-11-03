@@ -1285,3 +1285,51 @@ export async function confirmPasswordReset(correo, codigo, nuevaContrasena) {
   };
 }
 
+/**
+ * Obtiene la información de una invitación a partir de su token único
+ */
+export async function getInvitationInfo(token) {
+  if (!token) return { success: false, error: "Token de invitación no proporcionado." };
+
+  try {
+    const res = await fetch(`/api/auth/invitation/${encodeURIComponent(token)}`);
+    const data = await res.json();
+    if (res.ok && data.success) {
+      return { success: true, invitation: data.data };
+    }
+    return { success: false, error: data.message || "Invitación inválida o expirada." };
+  } catch (err) {
+    return { success: false, error: "Error de conexión al verificar la invitación." };
+  }
+}
+
+/**
+ * Activa la cuenta de un usuario invitado y configura su contraseña
+ */
+export async function activateAccountByToken(token, contrasena) {
+  if (!token || !contrasena) {
+    return { success: false, error: "Token y contraseña son requeridos." };
+  }
+
+  try {
+    const res = await fetch(`/api/auth/invitation/${encodeURIComponent(token)}/activate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contrasena })
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      if (data.data?.token) {
+        localStorage.setItem("barber_token", data.data.token);
+      }
+      if (data.data?.user) {
+        saveCurrentUser(data.data.user);
+      }
+      notifyDataChange(SYNC_ENTITIES.USERS);
+      return { success: true, user: data.data.user, token: data.data.token, message: data.message };
+    }
+    return { success: false, error: data.message || "No se pudo activar la cuenta." };
+  } catch (err) {
+    return { success: false, error: "Error de red al activar la cuenta." };
+  }
+}

@@ -85,40 +85,42 @@ export default function SupplyDetailModal({ supply, onClose, onCancel, canAnular
           </h4>
 
           <div className="border border-border rounded-xl overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-secondary/60 text-muted-foreground font-semibold border-b border-border">
-                <tr>
-                  <th className="p-3">Insumo</th>
-                  <th className="p-3 text-center">Cant.</th>
-                  <th className="p-3 text-right">Costo Estimado</th>
-                  <th className="p-3 text-right">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {items.map((item, index) => (
-                  <tr key={index} className="hover:bg-secondary/15 transition-colors">
-                    <td className="p-3">
-                      <p className="font-bold text-foreground">{item.producto_nombre || "Producto"}</p>
-                      {item.producto_presentacion && (
-                        <p className="text-[11px] text-muted-foreground">{item.producto_presentacion}</p>
-                      )}
-                    </td>
-                    <td className="p-3 text-center font-bold text-foreground font-mono">
-                      {item.cantidad} un.
-                    </td>
-                    <td className="p-3 text-right text-muted-foreground font-mono">
-                      ${Number(item.precio_unitario || 0).toLocaleString("es-CO")}
-                    </td>
-                    <td className="p-3 text-right font-bold text-foreground font-mono">
-                      ${Number(item.subtotal || 0).toLocaleString("es-CO")}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[440px]">
+                <thead className="bg-secondary/60 text-muted-foreground font-semibold border-b border-border">
+                  <tr>
+                    <th className="p-3">Insumo</th>
+                    <th className="p-3 text-center">Cant.</th>
+                    <th className="p-3 text-right">Costo Estimado</th>
+                    <th className="p-3 text-right">Subtotal</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {items.map((item, index) => (
+                    <tr key={index} className="hover:bg-secondary/15 transition-colors">
+                      <td className="p-3">
+                        <p className="font-bold text-foreground">{item.producto_nombre || "Producto"}</p>
+                        {item.producto_presentacion && (
+                          <p className="text-[11px] text-muted-foreground">{item.producto_presentacion}</p>
+                        )}
+                      </td>
+                      <td className="p-3 text-center font-bold text-foreground font-mono">
+                        {item.cantidad} un.
+                      </td>
+                      <td className="p-3 text-right text-muted-foreground font-mono">
+                        ${Number(item.precio_unitario || 0).toLocaleString("es-CO")}
+                      </td>
+                      <td className="p-3 text-right font-bold text-foreground font-mono">
+                        ${Number(item.subtotal || 0).toLocaleString("es-CO")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             {/* Total Pie de Tabla */}
-            <div className="p-3.5 bg-secondary/40 border-t border-border flex items-center justify-between">
+            <div className="p-3.5 bg-secondary/40 border-t border-border flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs text-muted-foreground font-medium">
                 Valor total estimado de consumibles:
               </span>
@@ -130,13 +132,13 @@ export default function SupplyDetailModal({ supply, onClose, onCancel, canAnular
         </div>
 
         {/* Acciones */}
-        <div className="flex items-center justify-between pt-3 border-t border-border flex-wrap gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between pt-3 border-t border-border gap-2.5 sm:gap-3">
           <div>
             {!isAnulado && canAnular && (
               <button
                 type="button"
                 onClick={() => onCancel(supply)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/30 text-xs font-bold transition-all cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/30 text-xs font-bold transition-all cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Anular Despacho y Restaurar Stock
@@ -147,7 +149,7 @@ export default function SupplyDetailModal({ supply, onClose, onCancel, canAnular
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto px-4 py-2 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
           >
             Cerrar
           </button>

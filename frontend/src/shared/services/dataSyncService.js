@@ -22,6 +22,7 @@ export const SYNC_ENTITIES = {
   PURCHASES: "purchases",
   USERS: "users",
   ROLES: "roles",
+  SPECIALTIES: "specialties",
   SUPPLIES: "supplies",
   STATION_SUPPLIES: "station_supplies",
   WAREHOUSE_ITEMS: "warehouse_items"

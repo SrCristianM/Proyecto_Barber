@@ -4,7 +4,7 @@ import {
   updateNoveltyStatus as updateNoveltyStatusApi,
   getSchedules as getSchedulesApi
 } from "../../admin/schedules/services/schedulesService.js";
-import { getAppointments as getAppointmentsApi } from "../../admin/appointments/services/appointmentsService.js";
+import { getAppointments as getAppointmentsApi, updateAppointmentStatus as updateAppointmentStatusApi } from "../../admin/appointments/services/appointmentsService.js";
 import { getPackages as getPackagesApi } from "../../admin/services/services/packagesService.js";
 /**
  * @file barberStorageService.js
@@ -15,7 +15,7 @@ import { getPackages as getPackagesApi } from "../../admin/services/services/pac
 
 import { getCurrentUser, updateUserProfile } from "../../auth/services/authService.js";
 import { updateBarber as updateBarberApi } from "../../admin/barbers/services/barbersService.js";
-import { createNotification } from "../../../shared/services/notificationService.js";
+import { createNotification, dispatchNotificationUpdate } from "../../../shared/services/notificationService.js";
 import { notifyDataChange, SYNC_ENTITIES } from "../../../shared/services/dataSyncService.js";
 
 const STORAGE_KEYS = {
@@ -597,6 +597,24 @@ export function completeBarberAppointment(id_cita) {
     }
   }
 
+  // Notificación para Administración / Recepción
+  try {
+    createNotification({
+      type: "appointment",
+      title: "Servicio completado",
+      description: `Cita #${id_cita} finalizada por el barbero ${barber.nombre} para ${apt.cliente_nombre || "Cliente"}.`,
+      targetRole: [1, 2],
+      route: "/dashboard/appointments"
+    });
+  } catch {}
+
+  // Sincronizar estado en backend API en background
+  updateAppointmentStatusApi(id_cita, "Completada").catch((err) => {
+    console.warn("[completeBarberAppointment] Fallback local, no se pudo sincronizar status en API:", err.message);
+  });
+
+  dispatchNotificationUpdate();
+
   return {
     success: true,
     appointment: appointments[index],
@@ -632,6 +650,7 @@ export function getBarberAgendaForDate(targetDate = TODAY) {
     // Buscar cita cuya hora coincida (ej: "10:00" o "10:30" entra en el bloque)
     const matchingAppt = appointments.find((apt) => {
       if (!apt || !apt.hora) return false;
+      if (["Cancelada", "Cancelada por Cliente"].includes(apt.estado)) return false;
       const aptHour = String(apt.hora).substring(0, 2);
       const slotHour = hour.substring(0, 2);
       return aptHour === slotHour;
@@ -915,11 +934,14 @@ export function createBarberNovelty(noveltyData) {
       title: "Nueva novedad de horario solicitada",
       description: `El barbero ${barber.nombre} ${barber.apellido || ""} solicitó ${newNovelty.tipo} para el ${newNovelty.fecha}.`,
       targetRole: [1, 2],
-      route: "/admin/horarios"
+      route: "/dashboard/schedules"
     });
   } catch (err) {
     console.warn("[BarberStorage] Error al despachar notificación de novedad:", err);
   }
+
+  notifyDataChange(SYNC_ENTITIES.SCHEDULES, newNovelty);
+  dispatchNotificationUpdate();
 
   return { success: true, novelty: newNovelty };
 }
@@ -953,6 +975,8 @@ export function updateBarberNovelty(id_novedad, updatedData) {
   };
 
   save(STORAGE_KEYS.NOVELTIES, novelties);
+  notifyDataChange(SYNC_ENTITIES.SCHEDULES, novelties[index]);
+  dispatchNotificationUpdate();
   return { success: true, novelty: novelties[index] };
 }
 
@@ -977,6 +1001,8 @@ export function cancelBarberNovelty(id_novedad) {
 
   novelties[index].estado = "Cancelada";
   save(STORAGE_KEYS.NOVELTIES, novelties);
+  notifyDataChange(SYNC_ENTITIES.SCHEDULES, novelties[index]);
+  dispatchNotificationUpdate();
 
   return { success: true, novelty: novelties[index] };
 }
@@ -997,7 +1023,7 @@ export function getBarberReports() {
   );
 
   const citasCanceladas = appointments.filter(
-    (a) => a.estado === "Cancelada"
+    (a) => a.estado === "Cancelada" || a.estado === "Cancelada por Cliente"
   );
 
   return {

@@ -9,6 +9,7 @@ import {
   updateRole,
   deleteRole
 } from "../services/rolesService";
+import { notifyDataChange, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
 
 const emptyForm = {
   nombre_rol: "",
@@ -184,6 +185,7 @@ export function useRoles() {
       );
       setShowCreateModal(false);
       resetForm();
+      notifyDataChange(SYNC_ENTITIES.ROLES, newRole);
       toast.success("Rol creado con éxito.");
     } catch (err) {
       toast.error(err.message || "Error al crear el rol.");
@@ -236,6 +238,7 @@ export function useRoles() {
       setShowEditModal(false);
       setSelectedRole(null);
       resetForm();
+      notifyDataChange(SYNC_ENTITIES.ROLES, { id_rol: selectedRole.id_rol, ...payload });
       toast.success("Rol actualizado con éxito.");
     } catch (err) {
       toast.error(err.message || "Error al actualizar el rol.");
@@ -260,6 +263,7 @@ export function useRoles() {
       );
       setShowDeleteModal(false);
       setSelectedRole(null);
+      notifyDataChange(SYNC_ENTITIES.ROLES, { deleted: true, id_rol: selectedRole.id_rol });
       toast.success("Rol eliminado.");
     } catch (err) {
       toast.error(err.message || "Error al eliminar el rol.");
@@ -282,6 +286,7 @@ export function useRoles() {
       } catch (e) {
         console.warn("Error guardando roles:", e);
       }
+      notifyDataChange(SYNC_ENTITIES.ROLES, { id_rol: roleId, estado: nextEstado });
       toast.success("Estado del rol actualizado.");
     } catch (err) {
       toast.error(err.message || "Error al actualizar estado del rol.");
@@ -289,28 +294,27 @@ export function useRoles() {
   };
 
   const handleExport = () => {
+    const dataToExport = filteredRoles.map((role) => ({
+      ID: role.id_rol,
+      Rol: role.nombre_rol,
+      Descripción: role.descripcion || "Sin descripción",
+      "Permisos Asignados": (role.permisos || []).length,
+      "Fecha Creación": role.fecha_creacion?.split(" ")[0] || "—",
+      Estado: role.estado === 1 ? "Activo" : "Inactivo"
+    }));
+
     exportToStyledExcel({
-      title: "MATRIZ OFICIAL DE ROLES Y PERMISOS",
-      subtitle: `Exportado el ${new Date().toLocaleDateString("es-CO")} - Tu Turno Barber ERP`,
-      filename: `roles_seguridad_${new Date().toISOString().split("T")[0]}.xls`,
-      columns: [
-        { header: "ID", key: "id_rol", width: 10, type: "number" },
-        { header: "Nombre del Rol", key: "nombre_rol", width: 22 },
-        { header: "Descripción", key: "descripcion", width: 35 },
-        { header: "Módulos Asignados", key: "permisos_str", width: 35 },
-        { header: "Estado", key: "estado_nombre", width: 14 }
-      ],
-      data: filteredRoles.map((r) => ({
-        ...r,
-        descripcion: r.descripcion || "Sin descripción",
-        permisos_str: (r.permisos || []).join(", ") || "Todos los permisos",
-        estado_nombre: r.estado === 1 ? "Activo" : "Inactivo"
-      }))
+      data: dataToExport,
+      fileName: "roles_sistema.xlsx",
+      sheetName: "Roles",
+      title: "Listado de Roles y Permisos",
+      subtitle: `Exportado el ${new Date().toLocaleDateString("es-CO")}`
     });
+    toast.success("Archivo Excel exportado con éxito.");
   };
 
   const openCreateModal = () => {
-    setFormData(emptyForm);
+    resetForm();
     setShowCreateModal(true);
   };
 

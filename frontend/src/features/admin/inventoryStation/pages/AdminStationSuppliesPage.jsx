@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { toast } from "sonner";
@@ -41,9 +41,12 @@ import StockEntryDetailsModal from "../components/StockEntryDetailsModal";
 import CancelStockEntryModal from "../components/CancelStockEntryModal";
 import WarehouseMovementsHistoryView from "../components/WarehouseMovementsHistoryView";
 import WarehouseMovementDetailsModal from "../components/WarehouseMovementDetailsModal";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 import { VintageSprayRestockEffect, WarehouseAuditStampEffect } from "../../../../shared/components/animations";
 import { fireGoldenConfetti } from "../../../../shared/utils/confettiHelper";
 import { exportToStyledExcel } from "../../../../shared/utils/excelExporter";
+import { notifyDataChange, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
+import { useSearchHighlight } from "../../shared/hooks/useSearchHighlight";
 
 
 export default function AdminStationSuppliesPage() {
@@ -110,6 +113,15 @@ export default function AdminStationSuppliesPage() {
     handleSaveWarehouseItem,
     handleDeleteWarehouseItem
   } = useStationSupplies();
+
+  useSearchHighlight();
+
+  useEffect(() => {
+    const barberParam = searchParams.get("barberId");
+    if (barberParam && barberParam !== barberFilter) {
+      setBarberFilter(barberParam);
+    }
+  }, [searchParams, barberFilter, setBarberFilter]);
 
   const [viewMode, setViewMode] = useState("cards"); // 'cards' (1 tarjeta por barbero) | 'table' (tabla detallada)
   const [preselectedBarberId, setPreselectedBarberId] = useState(null);
@@ -224,6 +236,9 @@ export default function AdminStationSuppliesPage() {
 
       setSprayEffectData({ barberName: barber.nombre, itemCount: urgentItems.length });
       fireGoldenConfetti();
+      notifyDataChange(SYNC_ENTITIES.SUPPLIES);
+      notifyDataChange(SYNC_ENTITIES.STATION_SUPPLIES);
+      notifyDataChange(SYNC_ENTITIES.WAREHOUSE_ITEMS);
       toast.success(
         `¡Reposición Completada! Se despacharon ${urgentItems.length} insumos a la estación de ${barber.nombre}.`
       );
@@ -327,12 +342,12 @@ export default function AdminStationSuppliesPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto px-2 sm:px-4 lg:px-6 py-4 sm:py-6 min-w-0">
       {/* Encabezado del Módulo */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-border/60 pb-6">
-        <div>
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-border/60 pb-5">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-bold text-[#DFB755] dark:text-[#E8C466] uppercase tracking-wider mb-1">
-            <Boxes className="w-4 h-4" /> Módulo de Abastecimiento
+            <Boxes className="w-4 h-4 shrink-0" /> Módulo de Abastecimiento
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
             Módulo de Abastecimiento
@@ -343,24 +358,25 @@ export default function AdminStationSuppliesPage() {
         </div>
 
         {/* Acciones Rápidas Globales */}
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 shrink-0 sm:flex-wrap">
           <button
             type="button"
             onClick={() => refresh()}
             title="Refrescar datos en vivo"
-            className="p-2.5 rounded-xl border border-border/80 bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 py-2.5 sm:p-2.5 rounded-xl border border-border/80 bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-all cursor-pointer text-xs font-bold"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-4 h-4 shrink-0 ${loading ? "animate-spin" : ""}`} />
+            <span className="sm:hidden">Actualizar</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowWhatsAppOrderModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all cursor-pointer shadow-xs"
+            className="flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all cursor-pointer shadow-xs"
             title="Generar orden de compra y enviar por WhatsApp al proveedor"
           >
-            <MessageCircle className="w-4 h-4" />
-            <span>Pedido a Proveedor</span>
+            <MessageCircle className="w-4 h-4 shrink-0" />
+            <span className="truncate">Pedido a Proveedor</span>
           </button>
 
           <button
@@ -369,19 +385,19 @@ export default function AdminStationSuppliesPage() {
               setSelectedWarehouseItem(null);
               setShowStockEntryModal(true);
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-bold transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-bold transition-all cursor-pointer"
           >
-            <Truck className="w-4 h-4" />
-            <span>Cargar Mercancía</span>
+            <Truck className="w-4 h-4 shrink-0" />
+            <span className="truncate">Cargar Mercancía</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowAssignModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E8C466] to-[#DDAE41] hover:from-[#F0CF78] hover:to-[#E8C466] text-white text-xs font-black shadow-lg shadow-[#DDAE41]/20 transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#E8C466] to-[#DDAE41] hover:from-[#F0CF78] hover:to-[#E8C466] text-black text-xs font-black shadow-lg shadow-[#DDAE41]/20 transition-all cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>Asignar a Estación</span>
+            <Plus className="w-4 h-4 shrink-0" />
+            <span className="truncate">Asignar a Estación</span>
           </button>
         </div>
       </div>
@@ -409,7 +425,7 @@ export default function AdminStationSuppliesPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("ROJO")}
-            className="px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition-all cursor-pointer self-start sm:self-auto"
+            className="w-full sm:w-auto text-center px-3.5 py-2 sm:py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition-all cursor-pointer self-start sm:self-auto shrink-0"
           >
             Ver Solo Urgentes ({urgentAlerts.filter((a) => a.estado_semaforo === "ROJO").length})
           </button>
@@ -417,16 +433,16 @@ export default function AdminStationSuppliesPage() {
       )}
 
       {/* Pestañas de Navegación del Módulo */}
-      <div className="flex items-center gap-1.5 border-b border-border/60 overflow-x-auto pb-1 text-xs">
+      <div className="flex items-center gap-1 sm:gap-1.5 border-b border-border/60 overflow-x-auto pb-1 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => setActiveTab("stations")}
-          className={`flex items-center gap-2 px-4 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 ${activeTab === "stations"
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 whitespace-nowrap ${activeTab === "stations"
             ? "border-[#E8C466] text-[#E8C466] bg-card/60"
             : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
         >
-          <Layers className="w-4 h-4" />
+          <Layers className="w-4 h-4 shrink-0" />
           <span>Puestos y Semáforos</span>
           {urgentAlerts.length > 0 && (
             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
@@ -438,12 +454,12 @@ export default function AdminStationSuppliesPage() {
         <button
           type="button"
           onClick={() => setActiveTab("warehouse")}
-          className={`flex items-center gap-2 px-4 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 ${activeTab === "warehouse"
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 whitespace-nowrap ${activeTab === "warehouse"
             ? "border-[#E8C466] text-[#E8C466] bg-card/60"
             : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
         >
-          <Package className="w-4 h-4" />
+          <Package className="w-4 h-4 shrink-0" />
           <span>Bodega Central</span>
           {lowStockWarehouseItems.length > 0 && (
             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-black">
@@ -455,36 +471,36 @@ export default function AdminStationSuppliesPage() {
         <button
           type="button"
           onClick={() => setActiveTab("entries")}
-          className={`flex items-center gap-2 px-4 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 ${activeTab === "entries"
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 whitespace-nowrap ${activeTab === "entries"
             ? "border-[#E8C466] text-[#E8C466] bg-card/60"
             : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
         >
-          <Truck className="w-4 h-4" />
+          <Truck className="w-4 h-4 shrink-0" />
           <span>Entradas de Mercancía ({stockEntries.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("supplies")}
-          className={`flex items-center gap-2 px-4 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 ${activeTab === "supplies"
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 whitespace-nowrap ${activeTab === "supplies"
             ? "border-[#E8C466] text-[#E8C466] bg-card/60"
             : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
         >
-          <Boxes className="w-4 h-4" />
+          <Boxes className="w-4 h-4 shrink-0" />
           <span>Vales de Despacho</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("metrics")}
-          className={`flex items-center gap-2 px-4 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 ${activeTab === "metrics"
+          className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2.5 font-bold rounded-t-xl transition-all cursor-pointer shrink-0 border-b-2 whitespace-nowrap ${activeTab === "metrics"
             ? "border-[#E8C466] text-[#E8C466] bg-card/60"
             : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
         >
-          <TrendingUp className="w-4 h-4" />
+          <TrendingUp className="w-4 h-4 shrink-0" />
           <span>Métricas y Consumo</span>
         </button>
       </div>
@@ -493,55 +509,63 @@ export default function AdminStationSuppliesPage() {
       {activeTab === "stations" && (
         <div className="space-y-5">
           {/* Barra de Filtros: Barbero, Estado, Búsqueda y Selector de Modo de Vista */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card/60 p-4 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
+          <div className="relative z-30 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 bg-card/60 p-3.5 sm:p-4 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
             <div className="flex flex-1 flex-wrap items-center gap-2.5">
-              {/* Filtro de Barbero */}
-              <div className="flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[#E8C466]" />
-                <select
-                  value={barberFilter}
-                  onChange={(e) => setBarberFilter(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                >
-                  <option value="all">Todos los barberos ({allBarbers.length})</option>
-                  {allBarbers.map((b) => (
-                    <option key={b.id_barbero} value={b.id_barbero}>
-                      {b.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Filtro de Semáforo */}
-              <div className="flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                >
-                  <option value="all">Todos los estados</option>
-                  <option value="ROJO">🔴 Solo ROJO (Agotados / Reposición)</option>
-                  <option value="AMARILLO">🟡 Solo AMARILLO (Por agotarse)</option>
-                  <option value="VERDE">🟢 Solo VERDE (Llenos / Óptimos)</option>
-                </select>
-              </div>
-
               {/* Búsqueda por texto */}
-              <div className="relative flex-1 min-w-[180px] max-w-xs">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <div className="relative w-full sm:w-64 min-w-[200px]">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Buscar insumo o barbero..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/70 hover:border-primary/50 focus:border-primary text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all shadow-xs"
+                />
+              </div>
+
+              {/* Filtro de Barbero */}
+              <div className="w-full sm:w-auto min-w-[210px]">
+                <SearchableSelect
+                  value={String(barberFilter || "all")}
+                  onChange={(val) => setBarberFilter(val || "all")}
+                  options={[
+                    { value: "all", label: `Todos los barberos (${allBarbers.length})` },
+                    ...allBarbers.map((b) => ({
+                      value: String(b.id_barbero),
+                      label: `${b.nombre} ${b.apellido || ""}`.trim(),
+                      subtitle: b.especialidad || "Estación Activa"
+                    }))
+                  ]}
+                  placeholder="Filtrar por barbero..."
+                  icon={<User className="w-3.5 h-3.5 text-[#E8C466]" />}
+                  size="sm"
+                  searchable={allBarbers.length > 5}
+                  className="w-full"
+                />
+              </div>
+
+              {/* Filtro de Semáforo */}
+              <div className="w-full sm:w-auto min-w-[230px]">
+                <SearchableSelect
+                  value={String(statusFilter || "all")}
+                  onChange={(val) => setStatusFilter(val || "all")}
+                  options={[
+                    { value: "all", label: "Todos los estados" },
+                    { value: "ROJO", label: "🔴 Solo ROJO (Agotados / Reposición)" },
+                    { value: "AMARILLO", label: "🟡 Solo AMARILLO (Por agotarse)" },
+                    { value: "VERDE", label: "🟢 Solo VERDE (Llenos / Óptimos)" }
+                  ]}
+                  placeholder="Filtrar por semáforo..."
+                  icon={<Filter className="w-3.5 h-3.5 text-muted-foreground" />}
+                  size="sm"
+                  searchable={false}
+                  className="w-full"
                 />
               </div>
             </div>
 
             {/* Selector de Modo de Vista (Tarjetas por Barbero vs Tabla) + Contador */}
-            <div className="flex items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/30">
+            <div className="flex items-center justify-between xl:justify-end gap-3 pt-2.5 xl:pt-0 border-t xl:border-t-0 border-border/30 flex-wrap">
               <span className="text-xs text-muted-foreground font-medium hidden sm:inline">
                 {viewMode === "cards" ? (
                   <>Mostrando <strong className="text-foreground">{barberStations.length}</strong> puestos de barbero</>
@@ -550,15 +574,15 @@ export default function AdminStationSuppliesPage() {
                 )}
               </span>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={handleExportStations}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/40 bg-card hover:bg-muted text-foreground text-xs font-semibold transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/40 bg-card hover:bg-muted text-foreground text-xs font-semibold transition-colors cursor-pointer"
                   title="Exportar listado de insumos asignados a puestos de trabajo"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755]" />
-                  <span className="hidden sm:inline">Exportar Excel</span>
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755] shrink-0" />
+                  <span>Exportar Excel</span>
                 </button>
 
                 <div className="flex items-center gap-1 p-1 rounded-xl bg-card border border-border/40 shadow-none">
@@ -654,18 +678,18 @@ export default function AdminStationSuppliesPage() {
       {activeTab === "warehouse" && (
         <div className="space-y-4">
           {/* Sub-navegación dentro de Bodega General */}
-          <div className="flex items-center justify-between flex-wrap gap-3 pb-1 border-b border-border/40">
-            <div className="flex items-center gap-2 p-1 rounded-2xl bg-card/60 border border-border/60">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-1 border-b border-border/40">
+            <div className="flex items-center gap-1.5 sm:gap-2 p-1 rounded-2xl bg-card/60 border border-border/60 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={() => setWarehouseSubTab("inventory")}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   warehouseSubTab === "inventory"
                     ? "bg-[#DFB755] text-black shadow-md shadow-[#DFB755]/20 font-black"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Package className="w-3.5 h-3.5" />
+                <Package className="w-3.5 h-3.5 shrink-0" />
                 <span>Existencias y Catálogo ({warehouseItems.length})</span>
               </button>
 
@@ -675,13 +699,13 @@ export default function AdminStationSuppliesPage() {
                   setWarehouseSubTab("movements");
                   setSelectedMovementInsumoId("all");
                 }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   warehouseSubTab === "movements"
                     ? "bg-[#DFB755] text-black shadow-md shadow-[#DFB755]/20 font-black"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <History className="w-3.5 h-3.5" />
+                <History className="w-3.5 h-3.5 shrink-0" />
                 <span>Historial de Ajustes ({warehouseMovements.length})</span>
               </button>
             </div>
@@ -729,18 +753,18 @@ export default function AdminStationSuppliesPage() {
       {/* CONTENIDO DE LA PESTAÑA: ENTRADAS DE MERCANCÍA */}
       {activeTab === "entries" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-card/60 p-4 rounded-2xl border border-border/60">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card/60 p-4 rounded-2xl border border-border/60">
             <div>
               <h3 className="text-sm font-black text-foreground">Historial de Cargas de Mercancía</h3>
               <p className="text-xs text-muted-foreground">Registro de compras ingresadas desde proveedores al almacén general.</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleExportStockEntries}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-card hover:bg-muted text-foreground border border-border/60 text-xs font-semibold transition-colors cursor-pointer"
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-card hover:bg-muted text-foreground border border-border/60 text-xs font-semibold transition-colors cursor-pointer"
               >
-                <FileSpreadsheet className="w-4 h-4 text-[#DFB755]" />
+                <FileSpreadsheet className="w-4 h-4 text-[#DFB755] shrink-0" />
                 <span>Exportar Excel</span>
               </button>
 
@@ -750,9 +774,9 @@ export default function AdminStationSuppliesPage() {
                   setSelectedWarehouseItem(null);
                   setShowStockEntryModal(true);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-bold transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-400 border border-cyan-500/30 text-xs font-bold transition-all cursor-pointer"
               >
-                <Truck className="w-4 h-4" />
+                <Truck className="w-4 h-4 shrink-0" />
                 <span>Registrar Nueva Carga</span>
               </button>
             </div>

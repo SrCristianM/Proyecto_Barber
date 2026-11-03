@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import {
   History,
@@ -15,6 +15,8 @@ import {
   RotateCcw
 } from "lucide-react";
 import { exportToStyledExcel } from "../../../../shared/utils/excelExporter";
+import TablePagination from "../../shared/components/TablePagination";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function WarehouseMovementsHistoryView({
   movements = [],
@@ -50,6 +52,21 @@ export default function WarehouseMovementsHistoryView({
       return matchInsumo && matchTipo && matchSearch;
     });
   }, [movements, selectedInsumoId, selectedTipo, searchTerm]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredMovements.length, selectedInsumoId, selectedTipo, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredMovements.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedMovements = useMemo(() => {
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredMovements.slice(start, start + itemsPerPage);
+  }, [filteredMovements, validPage, itemsPerPage]);
 
   // Métricas y KPIs resumen
   const stats = useMemo(() => {
@@ -216,44 +233,56 @@ export default function WarehouseMovementsHistoryView({
       </div>
 
       {/* BARRA DE FILTROS Y BÚSQUEDA */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card/60 p-4 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
+      <div className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-card/60 p-3.5 sm:p-4 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
         <div className="flex flex-1 items-center gap-2 flex-wrap">
           {/* Buscador */}
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <div className="relative flex-1 w-full sm:w-auto min-w-[200px] sm:max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
             <input
               type="text"
               placeholder="Buscar por insumo, observación, categoría..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+              className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-card border border-border/70 hover:border-primary/50 focus:border-primary text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all shadow-xs"
             />
           </div>
 
           {/* Filtro por Insumo */}
-          <select
-            value={selectedInsumoId}
-            onChange={(e) => setSelectedInsumoId(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer max-w-[220px]"
-          >
-            <option value="all">Todos los insumos ({warehouseItems.length})</option>
-            {warehouseItems.map((item) => (
-              <option key={item.id_insumo} value={item.id_insumo}>
-                {item.nombre}
-              </option>
-            ))}
-          </select>
+          <div className="w-full sm:w-auto min-w-[210px]">
+            <SearchableSelect
+              value={selectedInsumoId}
+              onChange={(val) => setSelectedInsumoId(val || "all")}
+              options={[
+                { value: "all", label: `Todos los insumos (${warehouseItems.length})` },
+                ...warehouseItems.map((item) => ({
+                  value: String(item.id_insumo),
+                  label: item.nombre,
+                  subtitle: item.categoria || "Insumo"
+                }))
+              ]}
+              placeholder="Filtrar por insumo..."
+              size="sm"
+              searchable={warehouseItems.length > 5}
+              className="w-full"
+            />
+          </div>
 
           {/* Filtro por Tipo de Movimiento */}
-          <select
-            value={selectedTipo}
-            onChange={(e) => setSelectedTipo(e.target.value)}
-            className="px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-          >
-            <option value="all">Todos los tipos</option>
-            <option value="cargo">🟢 Solo Cargos por ajuste (+)</option>
-            <option value="descargo">🔴 Solo Descargos por ajuste (-)</option>
-          </select>
+          <div className="w-full sm:w-auto min-w-[220px]">
+            <SearchableSelect
+              value={selectedTipo}
+              onChange={(val) => setSelectedTipo(val || "all")}
+              options={[
+                { value: "all", label: "Todos los tipos" },
+                { value: "cargo", label: "🟢 Solo Cargos por ajuste (+)" },
+                { value: "descargo", label: "🔴 Solo Descargos por ajuste (-)" }
+              ]}
+              placeholder="Tipo de movimiento..."
+              size="sm"
+              searchable={false}
+              className="w-full"
+            />
+          </div>
 
           {(searchTerm || selectedInsumoId !== "all" || selectedTipo !== "all") && (
             <button
@@ -272,9 +301,9 @@ export default function WarehouseMovementsHistoryView({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-card hover:bg-muted text-foreground border border-border/60 text-xs font-semibold transition-colors cursor-pointer"
+            className="w-full sm:w-auto flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-card hover:bg-muted text-foreground border border-border/60 text-xs font-semibold transition-colors cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755]" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755] shrink-0" />
             <span>Exportar Excel</span>
           </button>
         </div>
@@ -296,8 +325,8 @@ export default function WarehouseMovementsHistoryView({
             </tr>
           </thead>
           <tbody className="divide-y divide-border/40 text-xs">
-            {filteredMovements.length > 0 ? (
-              filteredMovements.map((m) => {
+            {paginatedMovements.length > 0 ? (
+              paginatedMovements.map((m) => {
                 const isCargo = (m.tipo_movimiento || "").toLowerCase().includes("cargo");
                 const qty = Number(m.cantidad || 0);
                 const stockAnterior = Number(m.stock_anterior ?? 0);
@@ -439,6 +468,18 @@ export default function WarehouseMovementsHistoryView({
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="p-3 sm:p-4 bg-card/60 rounded-2xl border border-border/40 shadow-sm backdrop-blur-md">
+        <TablePagination
+          currentPage={validPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={filteredMovements.length}
+          currentItemsCount={paginatedMovements.length}
+          itemsPerPage={itemsPerPage}
+          entityName="movimientos históricos"
+        />
       </div>
     </div>
   );

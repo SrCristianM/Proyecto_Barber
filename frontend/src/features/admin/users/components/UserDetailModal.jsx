@@ -35,12 +35,18 @@ export default function UserDetailModal({ user, onEdit, onClose }) {
           <div className="flex items-center gap-2">
             <span
               className={`px-3.5 py-1 text-xs font-semibold rounded-full border ${
-                user.estado === 1
+                user.cuenta_activada === 0 || user.token_invitacion
+                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                  : user.estado === 1
                   ? "bg-success/10 text-success border-success/20"
                   : "bg-muted text-muted-foreground border-border"
               }`}
             >
-              {user.estado === 1 ? "● Activo" : "● Inactivo"}
+              {user.cuenta_activada === 0 || user.token_invitacion
+                ? "● Invitación Pendiente"
+                : user.estado === 1
+                ? "● Activo"
+                : "● Inactivo"}
             </span>
           </div>
         </div>
@@ -57,10 +63,12 @@ export default function UserDetailModal({ user, onEdit, onClose }) {
 
           <div className="p-3.5 bg-card border border-border rounded-xl text-center shadow-2xs">
             <div className="flex items-center justify-center gap-1.5 text-muted-foreground text-xs mb-1">
-              <Lock className="h-3.5 w-3.5 text-emerald-500" />
+              <Lock className={`h-3.5 w-3.5 ${user.cuenta_activada === 0 || user.token_invitacion ? "text-amber-400" : "text-emerald-500"}`} />
               <span>Seguridad</span>
             </div>
-            <span className="text-sm font-bold text-emerald-500">Acceso Válido</span>
+            <span className={`text-sm font-bold truncate block ${user.cuenta_activada === 0 || user.token_invitacion ? "text-amber-400" : "text-emerald-500"}`}>
+              {user.cuenta_activada === 0 || user.token_invitacion ? "Invitación Pendiente" : "Cuenta Activada"}
+            </span>
           </div>
 
           <div className="p-3.5 bg-card border border-border rounded-xl text-center shadow-2xs">

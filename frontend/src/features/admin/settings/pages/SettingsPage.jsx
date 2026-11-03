@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useSearchParams } from "react-router";
+import { useSearchParams, useOutletContext } from "react-router";
 import {
   Store,
   Bell,
@@ -94,7 +94,10 @@ const DEFAULT_SYSTEM = {
   sesion_timeout: "60"
 };
 
-export default function SettingsPage({ isDark, setIsDark }) {
+export default function SettingsPage({ isDark: propIsDark, setIsDark: propSetIsDark }) {
+  const outletCtx = useOutletContext() || {};
+  const isDark = propIsDark !== undefined ? propIsDark : outletCtx.isDark;
+  const setIsDark = propSetIsDark || outletCtx.setIsDark;
   const [searchParams] = useSearchParams();
   const [activeSection, setActiveSection] = useState(() => searchParams.get("section") || "business");
   const [hasUnsaved, setHasUnsaved] = useState(false);

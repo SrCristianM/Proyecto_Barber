@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { exportToStyledExcel } from "../../../../shared/utils/excelExporter";
+import { getSpecialties } from "../services/specialtiesService";
 import {
   getBarbers,
   createBarber,
@@ -48,6 +49,7 @@ const emptyForm = {
 
 export function useBarbers() {
   const [barbers, setBarbers] = useState(mockBarbers);
+  const [specialties, setSpecialties] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // 'all' | '1' | '0'
   const [sortField, setSortField] = useState("nombre");
@@ -113,6 +115,23 @@ export function useBarbers() {
   useEffect(() => {
     fetchBarbersList();
   }, [fetchBarbersList]);
+
+    const fetchSpecialtiesList = useCallback(async () => {
+    try {
+      const data = await getSpecialties();
+      if (Array.isArray(data)) {
+        setSpecialties(data);
+      }
+    } catch (err) {
+      console.warn("[Barbers] Usando especialidades locales:", err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSpecialtiesList();
+  }, [fetchSpecialtiesList]);
+
+  useDataSync([SYNC_ENTITIES.SPECIALTIES], fetchSpecialtiesList);
 
   useDataSync([SYNC_ENTITIES.BARBERS, SYNC_ENTITIES.USERS], fetchBarbersList);
 
@@ -372,6 +391,7 @@ export function useBarbers() {
 
   return {
     barbers,
+    specialties,
     searchTerm,
     setSearchTerm,
     statusFilter,

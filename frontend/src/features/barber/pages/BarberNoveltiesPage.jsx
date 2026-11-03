@@ -33,6 +33,7 @@ import {
 import { exportToStyledExcel } from "../../../shared/utils/excelExporter";
 import { usePermissions } from "../../auth/hooks/usePermissions";
 import { getLocalDateString } from "../../../shared/utils/dateUtils";
+import { useSearchHighlight } from "../../admin/shared/hooks/useSearchHighlight";
 
 const NOVELTY_TYPES = [
   "Solicitud de cancelación de cita",
@@ -51,6 +52,8 @@ const emptyFormData = {
 };
 
 export default function BarberNoveltiesPage() {
+  useSearchHighlight();
+
   const { hasPermission } = usePermissions();
   const canCreateNovelty = hasPermission("horarios", "crear");
   const canEditNovelty = hasPermission("horarios", "editar");
@@ -418,6 +421,8 @@ export default function BarberNoveltiesPage() {
               return (
                 <div
                   key={nov.id_novedad}
+                  id={`card-nov-${nov.id_novedad}`}
+                  data-highlight-id={`nov-${nov.id_novedad}`}
                   className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-accent/40 transition-colors"
                 >
                   {/* Bloque Izquierdo: ID, Tipo y Motivo */}

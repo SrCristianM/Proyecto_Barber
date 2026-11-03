@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X, Layers, User, Package, PlusCircle } from "lucide-react";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function AssignStationItemModal({
   isOpen,
@@ -56,7 +57,7 @@ export default function AssignStationItemModal({
           initial={{ opacity: 0, scale: 0.94, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.94, y: 10 }}
-          className="relative w-full max-w-md overflow-hidden rounded-3xl bg-card border border-border/80 shadow-2xl p-6"
+          className="relative w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-card border border-border/80 shadow-2xl p-4 sm:p-6"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-border/60">
@@ -83,27 +84,22 @@ export default function AssignStationItemModal({
               <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-[#E8C466]" /> Barbero y Puesto de Trabajo:
               </label>
-              <select
-                value={barberoId}
-                onChange={(e) => setBarberoId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                required
-              >
-                {barbers.length > 0 ? (
-                  barbers.map((b) => {
-                    const fullName = b.nombre && b.apellido ? `${b.nombre} ${b.apellido}`.trim() : (b.nombre || `Barbero ${b.id_barbero}`);
-                    return (
-                      <option key={b.id_barbero} value={b.id_barbero} className="bg-card text-foreground">
-                        {fullName} {b.especialidad ? `(${b.especialidad})` : ""}
-                      </option>
-                    );
-                  })
-                ) : (
-                  <option value="" disabled className="bg-card text-foreground">
-                    Cargando barberos registrados...
-                  </option>
-                )}
-              </select>
+              <SearchableSelect
+                value={String(barberoId || "")}
+                onChange={(val) => setBarberoId(val)}
+                options={barbers.map((b) => {
+                  const fullName = b.nombre && b.apellido ? `${b.nombre} ${b.apellido}`.trim() : (b.nombre || `Barbero ${b.id_barbero}`);
+                  return {
+                    value: String(b.id_barbero),
+                    label: fullName,
+                    subtitle: b.especialidad ? `Especialidad: ${b.especialidad}` : "Puesto de barbero"
+                  };
+                })}
+                placeholder="Seleccionar barbero..."
+                size="md"
+                searchable={barbers.length > 5}
+                className="w-full"
+              />
             </div>
 
             {/* Seleccionar Insumo de Bodega General */}
@@ -111,24 +107,19 @@ export default function AssignStationItemModal({
               <label className="block text-xs font-bold text-foreground mb-1.5 flex items-center gap-1.5">
                 <Package className="w-3.5 h-3.5 text-cyan-400" /> Insumo de Almacén:
               </label>
-              <select
-                value={insumoId}
-                onChange={(e) => setInsumoId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                required
-              >
-                {warehouseItems.length > 0 ? (
-                  warehouseItems.map((item) => (
-                    <option key={item.id_insumo} value={item.id_insumo} className="bg-card text-foreground py-1">
-                      {item.nombre} ({item.stock_actual} {item.unidad_medida || "disp."} en almacén)
-                    </option>
-                  ))
-                ) : (
-                  <option value="" disabled className="bg-card text-muted-foreground">
-                    Cargando insumos de bodega...
-                  </option>
-                )}
-              </select>
+              <SearchableSelect
+                value={String(insumoId || "")}
+                onChange={(val) => setInsumoId(val)}
+                options={warehouseItems.map((item) => ({
+                  value: String(item.id_insumo),
+                  label: item.nombre,
+                  subtitle: `${item.stock_actual} ${item.unidad_medida || "disp."} en almacén`
+                }))}
+                placeholder="Seleccionar insumo de bodega..."
+                size="md"
+                searchable={warehouseItems.length > 5}
+                className="w-full"
+              />
             </div>
 
             {/* Cantidad asignada (por defecto 1) */}
@@ -142,7 +133,7 @@ export default function AssignStationItemModal({
                 max="5"
                 value={cantidad}
                 onChange={(e) => setCantidad(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-24 px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs font-bold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                className="w-28 px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
                 required
               />
               <span className="text-[11px] text-muted-foreground ml-2">
@@ -160,7 +151,7 @@ export default function AssignStationItemModal({
                 placeholder="Ej. Espejo 2, gaveta superior"
                 value={notas}
                 onChange={(e) => setNotas(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-foreground text-xs focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-input-background border border-border/70 hover:border-primary/50 focus:border-primary text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all shadow-xs"
               />
             </div>
 

@@ -1,10 +1,12 @@
-import { useState, useMemo } from "react";
-import { Link } from "react-router";
+import { useState, useMemo, useEffect } from "react";
+import { Link, useSearchParams } from "react-router";
 import { Receipt, Download, Info, Search, Calendar, CheckCircle2, ShoppingBag, ArrowRight } from "lucide-react";
 import { getClientPurchases, getCurrentClientProfile } from "../services/clientStorageService";
 import { downloadClientSaleReceiptPDF } from "../../../shared/utils/pdfInvoiceGenerator";
 import Modal from "../../admin/shared/components/Modal";
+import TablePagination from "../../admin/shared/components/TablePagination";
 import { useDataSync, SYNC_ENTITIES } from "../../../shared/services/dataSyncService";
+import { useSearchHighlight } from "../../admin/shared/hooks/useSearchHighlight";
 
 export default function ClientMyPurchasesPage() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -29,6 +31,33 @@ export default function ClientMyPurchasesPage() {
       );
     });
   }, [purchases, searchTerm]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  const [searchParams] = useSearchParams();
+  useSearchHighlight();
+
+  useEffect(() => {
+    const rawTarget = searchParams.get("highlightId") || searchParams.get("highlight") || searchParams.get("ventaId");
+    if (!rawTarget || filteredPurchases.length === 0) return;
+
+    const numMatch = String(rawTarget).match(/\d+/);
+    const targetId = numMatch ? numMatch[0] : String(rawTarget).trim();
+
+    const idx = filteredPurchases.findIndex((p) => String(p.id_venta) === String(targetId));
+    if (idx !== -1) {
+      setCurrentPage(Math.floor(idx / itemsPerPage) + 1);
+    }
+  }, [searchParams, filteredPurchases, itemsPerPage]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredPurchases.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedPurchases = useMemo(() => {
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredPurchases.slice(start, start + itemsPerPage);
+  }, [filteredPurchases, validPage, itemsPerPage]);
 
   const handleDownload = (sale) => {
     downloadClientSaleReceiptPDF(sale, client);
@@ -83,8 +112,14 @@ export default function ClientMyPurchasesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredPurchases.map((sale) => (
-                  <tr key={sale.id_venta} className="hover:bg-accent/30 transition-colors">
+                {paginatedPurchases.map((sale) => (
+                  <tr
+                    key={sale.id_venta}
+                    id={`row-sal-${sale.id_venta}`}
+                    data-highlight-id={`sal-${sale.id_venta}`}
+                    data-sale-id={sale.id_venta}
+                    className="hover:bg-accent/30 transition-colors"
+                  >
                     <td className="py-4 px-4 font-mono font-bold text-foreground">
                       #VENTA-{String(sale.id_venta).padStart(4, "0")}
                     </td>
@@ -139,6 +174,18 @@ export default function ClientMyPurchasesPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="p-3 sm:p-4 border-t border-border">
+            <TablePagination
+              currentPage={validPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              totalItems={filteredPurchases.length}
+              currentItemsCount={paginatedPurchases.length}
+              itemsPerPage={itemsPerPage}
+              entityName="compras"
+            />
           </div>
         </div>
       ) : (

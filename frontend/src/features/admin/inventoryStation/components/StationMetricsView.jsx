@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import RollingNumber from "../../../../shared/components/RollingNumber";
 import { exportToStyledExcel } from "../../../../shared/utils/excelExporter";
 import { fireGoldenConfetti } from "../../../../shared/utils/confettiHelper";
+import SearchableSelect from "../../shared/components/SearchableSelect";
 
 export default function StationMetricsView({
   metrics,
@@ -572,13 +573,13 @@ export default function StationMetricsView({
           2. SECCIÓN PRINCIPAL: PROMEDIO DE DURACIÓN CONSOLIDADO POR BARBERO
              (EXACTAMENTE 1 TARJETA POR BARBERO CON TODOS SUS INSUMOS Y MÉTRICAS)
           ========================================================================= */}
-      <div className="rounded-3xl border border-border/70 bg-card/80 backdrop-blur-md p-6 shadow-xl space-y-6">
+      <div className="rounded-3xl border border-border/70 bg-card/80 backdrop-blur-md p-4 sm:p-6 shadow-xl space-y-6">
         {/* Cabecera y Filtros de la Sección */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/50 pb-5">
+        <div className="relative z-20 flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-border/50 pb-5">
           <div>
-            <h3 className="text-lg font-black text-foreground flex items-center gap-2 tracking-tight">
-              <TrendingUp className="w-5 h-5 text-[#E8C466]" />
-              Promedios de Rendimiento y Duración por Barbero
+            <h3 className="text-base sm:text-lg font-black text-foreground flex items-center gap-2 tracking-tight">
+              <TrendingUp className="w-5 h-5 text-[#E8C466] shrink-0" />
+              <span>Promedios de Rendimiento y Duración por Barbero</span>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               Consolidado de cada barbero: duración promedio calculada en tiempo real de cuánto le rinden los insumos y estado de ciclo actual.
@@ -588,7 +589,7 @@ export default function StationMetricsView({
           {/* Barra de Filtros y Búsqueda */}
           <div className="flex items-center gap-2.5 flex-wrap">
             {/* Buscador */}
-            <div className="relative min-w-[200px]">
+            <div className="relative flex-1 sm:flex-initial min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
               <input
                 type="text"
@@ -600,17 +601,21 @@ export default function StationMetricsView({
             </div>
 
             {/* Filtro por Estado */}
-            <div className="flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-              <select
+            <div className="w-full sm:w-auto min-w-[210px]">
+              <SearchableSelect
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-card border border-border/50 text-xs text-foreground font-semibold focus:outline-none focus:border-[#DFB755] cursor-pointer"
-              >
-                <option value="all">Todos los barberos</option>
-                <option value="alert">⚠️ Con Alertas Activas</option>
-                <option value="optimal">🟢 100% Óptimos</option>
-              </select>
+                onChange={(val) => setStatusFilter(val || "all")}
+                options={[
+                  { value: "all", label: "Todos los barberos" },
+                  { value: "alert", label: "⚠️ Con Alertas Activas" },
+                  { value: "optimal", label: "🟢 100% Óptimos" }
+                ]}
+                placeholder="Filtrar por estado..."
+                icon={<Filter className="w-3.5 h-3.5 text-muted-foreground" />}
+                size="sm"
+                searchable={false}
+                className="w-full"
+              />
             </div>
 
             {/* Menú de Exportación a Excel */}
@@ -640,7 +645,7 @@ export default function StationMetricsView({
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.95, y: -5 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-full mt-2 w-72 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl shadow-2xl p-2 z-50 space-y-1"
+                      className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl shadow-2xl p-2 z-50 space-y-1"
                     >
                       <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/40">
                         Opciones de Exportación

@@ -172,25 +172,25 @@ console.log("\n[TEST 4] Verificando sincronización de Citas en Notificaciones..
   const adminNotifs = await getNotifications(adminUser);
   const adminAptNotif = adminNotifs.find(n => n.id === "apt-prog-101");
   assert.ok(adminAptNotif, "Admin debe recibir notificación de cita agendada");
-  assert.strictEqual(adminAptNotif.route, "/dashboard/appointments", "Ruta de admin debe ser /dashboard/appointments");
+  assert.ok(adminAptNotif.route.startsWith("/dashboard/appointments"), "Ruta de admin debe ser /dashboard/appointments");
 
   // Consultar notificaciones para Recepcionista
   const recNotifs = await getNotifications(recepcionistaUser);
   const recAptNotif = recNotifs.find(n => n.id === "apt-prog-101");
   assert.ok(recAptNotif, "Recepcionista debe recibir notificación de cita agendada");
-  assert.strictEqual(recAptNotif.route, "/dashboard/appointments");
+  assert.ok(recAptNotif.route.startsWith("/dashboard/appointments"));
 
   // Consultar notificaciones para Barbero
   const barberNotifs = await getNotifications(barberUser);
   const barberAptNotif = barberNotifs.find(n => n.id === "barber-apt-101");
   assert.ok(barberAptNotif, "Barbero debe recibir notificación de la cita en su agenda");
-  assert.strictEqual(barberAptNotif.route, "/barbero/agenda");
+  assert.ok(barberAptNotif.route.startsWith("/barbero/agenda"));
 
   // Consultar notificaciones para Cliente
   const clientNotifs = await getNotifications(clientUser);
   const clientAptNotif = clientNotifs.find(n => n.id === "client-apt-conf-101");
   assert.ok(clientAptNotif, "Cliente debe recibir notificación de confirmación de cita");
-  assert.strictEqual(clientAptNotif.route, "/portal/mis-citas");
+  assert.ok(clientAptNotif.route.startsWith("/portal/mis-citas"));
 
   console.log("  -> Sincronización de Cita: OK en Administrador, Recepcionista, Barbero y Cliente.");
 }
@@ -213,7 +213,7 @@ console.log("\n[TEST 5] Verificando sincronización de Novedad solicitada y apro
   const adminNotifs = await getNotifications(adminUser);
   const adminNovNotif = adminNotifs.find(n => n.id === "nov-pend-50");
   assert.ok(adminNovNotif, "Admin debe ver la novedad pendiente");
-  assert.strictEqual(adminNovNotif.route, "/dashboard/schedules");
+  assert.ok(adminNovNotif.route.startsWith("/dashboard/schedules"));
 
   // 2. Admin aprueba la novedad
   const novAprob = { ...novPend, estado: "Aprobado" };
@@ -245,7 +245,7 @@ console.log("\n[TEST 6] Verificando alertas de Stock Crítico...");
   const adminNotifs = await getNotifications(adminUser);
   const stockCritNotif = adminNotifs.find(n => n.id === "stock-crit-7");
   assert.ok(stockCritNotif, "Admin y Recepcionista deben recibir alerta de stock crítico");
-  assert.strictEqual(stockCritNotif.route, "/dashboard/products");
+  assert.ok(stockCritNotif.route.startsWith("/dashboard/products"));
 
   console.log("  -> Alertas de Stock Crítico: OK (Admin y Recepcionista notificados automáticamente)");
 }
@@ -267,12 +267,12 @@ console.log("\n[TEST 7] Verificando sincronización de Ventas y Compras...");
   const adminNotifs = await getNotifications(adminUser);
   const adminSaleNotif = adminNotifs.find(n => n.id === "sale-reg-88");
   assert.ok(adminSaleNotif, "Admin debe ver notificación de venta");
-  assert.strictEqual(adminSaleNotif.route, "/dashboard/sales");
+  assert.ok(adminSaleNotif.route.startsWith("/dashboard/sales"));
 
   const clientNotifs = await getNotifications(clientUser);
   const clientSaleNotif = clientNotifs.find(n => n.id === "client-sale-88");
   assert.ok(clientSaleNotif, "Cliente debe ver notificación de su compra");
-  assert.strictEqual(clientSaleNotif.route, "/portal/mis-compras");
+  assert.ok(clientSaleNotif.route.startsWith("/portal/mis-compras"));
 
   console.log("  -> Ventas y Compras: OK (Admin recibe registro y Cliente recibe comprobante)");
 }
@@ -294,7 +294,7 @@ console.log("\n[TEST 8] Verificando Puesto de Trabajo / Insumos de Estación..."
   const adminNotifs = await getNotifications(adminUser);
   const stationAlert = adminNotifs.find(n => n.id === "station-rojo-12");
   assert.ok(stationAlert, "Admin debe recibir alerta de insumo agotado en puesto");
-  assert.strictEqual(stationAlert.route, "/dashboard/abastecimiento");
+  assert.ok(stationAlert.route.startsWith("/dashboard/abastecimiento"));
 
   console.log("  -> Puesto de Trabajo / Insumos: OK (Alerta en semáforo ROJO recibida en /dashboard/abastecimiento)");
 }

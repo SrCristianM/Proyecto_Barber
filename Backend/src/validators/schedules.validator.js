@@ -2,9 +2,18 @@ import { body, param, query } from "express-validator";
 
 export const createScheduleValidation = [
   body("id_barbero").isInt({ min: 1 }).withMessage("ID de barbero requerido."),
-  body("dias_semana").isArray({ min: 1 }).withMessage("Debes seleccionar al menos un día de la semana."),
-  body("hora_inicio").matches(/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/).withMessage("Formato de hora de inicio inválido (HH:mm)."),
-  body("hora_fin").matches(/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/).withMessage("Formato de hora de fin inválido (HH:mm).")
+  body("dias_semana").custom((val, { req }) => {
+    if (Array.isArray(req.body.horarios_dias) && req.body.horarios_dias.length > 0) {
+      return true;
+    }
+    if (Array.isArray(val) && val.length > 0) {
+      return true;
+    }
+    throw new Error("Debes seleccionar al menos un día de la semana.");
+  }),
+  body("hora_inicio").optional().matches(/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/).withMessage("Formato de hora de inicio inválido (HH:mm)."),
+  body("hora_fin").optional().matches(/^([01]\d|2[0-3]):([0-5]\d)(:[0-5]\d)?$/).withMessage("Formato de hora de fin inválido (HH:mm)."),
+  body("horarios_dias").optional().isArray().withMessage("horarios_dias debe ser un arreglo de jornadas por día.")
 ];
 
 export const updateScheduleValidation = [

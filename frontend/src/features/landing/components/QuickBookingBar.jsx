@@ -1,100 +1,148 @@
-import { useState } from "react";
-import { motion } from "motion/react";
-import { Link } from "react-router";
-import { Scissors, User, Calendar, Search, Clock, CheckCircle2 } from "lucide-react";
-import SearchableSelect from "../../admin/shared/components/SearchableSelect";
+import { useState, useEffect, useMemo } from "react";
+import { ArrowRight, Clock, Scissors, User, Sparkles } from "lucide-react";
+import { formatCOP, useSmartBookingNavigate } from "../services/landingPublicService.js";
 
-export default function QuickBookingBar() {
-  const [service, setService] = useState("Corte Tradicional & Fade");
-  const [barber, setBarber] = useState("Cualquier Barbero");
-  const [date, setDate] = useState("Hoy");
+export default function QuickBookingBar({ services = [], barbers = [] }) {
+  const { goToBooking } = useSmartBookingNavigate();
+
+  const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [selectedBarberId, setSelectedBarberId] = useState("");
+
+  useEffect(() => {
+    if (services.length > 0 && !selectedServiceId) {
+      setSelectedServiceId(String(services[0].id_servicio));
+    }
+  }, [services, selectedServiceId]);
+
+  const activeService = useMemo(() => {
+    return (
+      services.find((s) => String(s.id_servicio) === String(selectedServiceId)) ||
+      services[0] ||
+      null
+    );
+  }, [services, selectedServiceId]);
+
+  const handleBookNow = (e) => {
+    e.preventDefault();
+    goToBooking({
+      servicioId: activeService?.id_servicio || undefined,
+      barberoId: selectedBarberId || undefined
+    });
+  };
 
   return (
-    <div className="relative z-20 max-w-6xl mx-auto px-6 -mt-8 sm:-mt-12 mb-16">
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.7, delay: 0.2 }}
-        className="glass-gold-card p-4 sm:p-6 rounded-2xl shadow-[0_25px_60px_rgba(0,0,0,0.85)] border border-[#C9A24A]/30 bg-[#121212]/90 backdrop-blur-2xl"
-      >
-        <div className="flex items-center gap-2 mb-4">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-[0.68rem] font-bold text-[#C9A24A] uppercase tracking-[0.2em]">
-            RESERVA DIRECTA EN 3 PASOS
-          </span>
+    <form
+      onSubmit={handleBookNow}
+      aria-label="Reserva rápida de turno"
+      className="w-full rounded-2xl border border-[#F5F2EB]/12 bg-[#111114]/90 backdrop-blur-xl p-3 sm:p-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+        {/* Servicio real sincronizado */}
+        <div className="md:col-span-5 rounded-xl bg-[#0B0B0E] border border-[#F5F2EB]/8 px-3.5 py-2.5 flex flex-col justify-center focus-within:border-[#C9A24A]/70 transition-colors">
+          <label
+            htmlFor="landing-quick-service"
+            className="flex items-center gap-1.5 font-editorial-mono text-[0.62rem] uppercase tracking-[0.18em] text-[#A19B90] mb-1"
+          >
+            <Scissors className="w-3 h-3 text-[#C9A24A]" />
+            <span>Servicio</span>
+          </label>
+          <select
+            id="landing-quick-service"
+            value={selectedServiceId}
+            onChange={(e) => setSelectedServiceId(e.target.value)}
+            style={{
+              backgroundColor: "transparent",
+              border: "none",
+              boxShadow: "none",
+              padding: "0 1.75rem 0 0",
+              borderRadius: 0
+            }}
+            className="w-full text-sm font-medium text-[#F5F2EB] focus:ring-0 cursor-pointer truncate"
+          >
+            {services.map((service) => (
+              <option
+                key={service.id_servicio}
+                value={service.id_servicio}
+                className="bg-[#121215] text-[#F5F2EB]"
+              >
+                {service.nombre} — {formatCOP(service.precio)}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Selector 1: Servicio */}
-          <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5 flex flex-col justify-center hover:border-[#C9A24A]/50 transition-colors">
-            <SearchableSelect
-              label="Servicio"
-              icon={<Scissors className="w-3.5 h-3.5 text-[#C9A24A]" />}
-              value={service}
-              onChange={setService}
-              options={[
-                "Corte Tradicional & Fade",
-                "Perfilado de Barba",
-                "Combo VIP Tu Turno",
-                "Tratamiento Capilar"
-              ]}
-              searchable={false}
-              size="sm"
-              className="w-full"
-            />
-          </div>
-
-          {/* Selector 2: Barbero */}
-          <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5 flex flex-col justify-center hover:border-[#C9A24A]/50 transition-colors">
-            <SearchableSelect
-              label="Barbero"
-              icon={<User className="w-3.5 h-3.5 text-[#C9A24A]" />}
-              value={barber}
-              onChange={setBarber}
-              options={[
-                "Cualquier Profesional",
-                'Carlos "Blade" Mendoza',
-                "Mateo Gómez",
-                "David Silva"
-              ]}
-              searchable={false}
-              size="sm"
-              className="w-full"
-            />
-          </div>
-
-          {/* Selector 3: Fecha */}
-          <div className="bg-[#181818] border border-white/10 rounded-xl p-2.5 flex flex-col justify-center hover:border-[#C9A24A]/50 transition-colors">
-            <SearchableSelect
-              label="Fecha"
-              icon={<Calendar className="w-3.5 h-3.5 text-[#C9A24A]" />}
-              value={date}
-              onChange={setDate}
-              options={[
-                "Hoy (Turnos rápidos)",
-                "Mañana",
-                "Esta Semana"
-              ]}
-              searchable={false}
-              size="sm"
-              className="w-full"
-            />
-          </div>
-
-          {/* CTA Button */}
-          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="flex items-center">
-            <Link
-              to="/login"
-              style={{ backgroundColor: "#C9A24A", color: "#0D0D0D" }}
-              className="w-full h-full min-h-[50px] rounded-xl font-extrabold text-xs tracking-wider flex items-center justify-center gap-2 px-6 shadow-[0_0_20px_rgba(201,162,74,0.35)] hover:bg-[#E0B85C] transition-all"
-            >
-              <Search className="w-4 h-4" />
-              <span>COMPROBAR TURNOS</span>
-            </Link>
-          </motion.div>
+        {/* Barbero real sincronizado */}
+        <div className="md:col-span-4 rounded-xl bg-[#0B0B0E] border border-[#F5F2EB]/8 px-3.5 py-2.5 flex flex-col justify-center focus-within:border-[#C9A24A]/70 transition-colors">
+          <label
+            htmlFor="landing-quick-barber"
+            className="flex items-center gap-1.5 font-editorial-mono text-[0.62rem] uppercase tracking-[0.18em] text-[#A19B90] mb-1"
+          >
+            <User className="w-3 h-3 text-[#C9A24A]" />
+            <span>Maestro Barbero</span>
+          </label>
+          <select
+            id="landing-quick-barber"
+            value={selectedBarberId}
+            onChange={(e) => setSelectedBarberId(e.target.value)}
+            style={{
+              backgroundColor: "transparent",
+              border: "none",
+              boxShadow: "none",
+              padding: "0 1.75rem 0 0",
+              borderRadius: 0
+            }}
+            className="w-full text-sm font-medium text-[#F5F2EB] focus:ring-0 cursor-pointer truncate"
+          >
+            <option value="" className="bg-[#121215] text-[#F5F2EB]">
+              Primer turno disponible
+            </option>
+            {barbers.map((barber) => (
+              <option
+                key={barber.id_barbero}
+                value={barber.id_barbero}
+                className="bg-[#121215] text-[#F5F2EB]"
+              >
+                {barber.nombre_completo || `${barber.nombre} ${barber.apellido}`}
+              </option>
+            ))}
+          </select>
         </div>
-      </motion.div>
-    </div>
+
+        {/* Resumen dinámico + CTA */}
+        <div className="md:col-span-3 flex items-stretch">
+          <button
+            type="submit"
+            className="w-full min-h-[54px] rounded-xl bg-[#C9A24A] hover:bg-[#DFBC6A] active:scale-[0.985] text-[#09090B] px-4 py-2.5 flex items-center justify-between gap-2 transition-all cursor-pointer group"
+          >
+            <div className="text-left">
+              <div className="text-xs font-bold uppercase tracking-[0.1em] leading-tight">
+                Agendar turno
+              </div>
+              {activeService && (
+                <div className="flex items-center gap-1.5 font-editorial-mono text-[0.66rem] text-[#09090B]/80 mt-0.5">
+                  <Clock className="w-3 h-3" />
+                  <span>{activeService.duracion_minutos} min</span>
+                  <span>·</span>
+                  <span>{formatCOP(activeService.precio)}</span>
+                </div>
+              )}
+            </div>
+            <span className="w-8 h-8 rounded-lg bg-[#09090B]/12 flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:translate-x-0.5">
+              <ArrowRight className="w-4 h-4 text-[#09090B]" />
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-2.5 px-1 flex flex-wrap items-center justify-between gap-2 text-[0.68rem] text-[#A19B90]">
+        <span className="inline-flex items-center gap-1.5">
+          <Sparkles className="w-3 h-3 text-[#C9A24A]" />
+          Confirmación digital inmediata y recordatorios automáticos por WhatsApp.
+        </span>
+        <span className="font-editorial-mono text-[0.64rem] uppercase tracking-[0.14em] text-[#C9A24A]/85">
+          Sin filas · Sin recargos
+        </span>
+      </div>
+    </form>
   );
 }

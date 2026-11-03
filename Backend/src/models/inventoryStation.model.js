@@ -31,13 +31,15 @@ export class InventoryStationRepository {
   static async getSuppliers({ search = "", status = "all" } = {}) {
     if (isDatabaseConnected()) {
       let sql = `
-        SELECT id_proveedor, nombre, contacto, telefono, correo, direccion, notas, estado
+        SELECT id_proveedor, nombre, nit, telefono, correo, direccion, estado,
+               COALESCE(correo, telefono, '') as contacto,
+               '' as notas
         FROM proveedor
         WHERE 1=1
       `;
       const params = [];
       if (search) {
-        sql += ` AND (LOWER(nombre) LIKE ? OR LOWER(contacto) LIKE ? OR LOWER(correo) LIKE ?)`;
+        sql += ` AND (LOWER(nombre) LIKE ? OR LOWER(COALESCE(correo, '')) LIKE ? OR LOWER(COALESCE(nit, '')) LIKE ?)`;
         const s = `%${search.toLowerCase()}%`;
         params.push(s, s, s);
       }
@@ -66,16 +68,15 @@ export class InventoryStationRepository {
   static async createSupplier(data) {
     if (isDatabaseConnected()) {
       const sql = `
-        INSERT INTO proveedor (nombre, contacto, telefono, correo, direccion, notas, estado)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO proveedor (nombre, nit, telefono, correo, direccion, estado)
+        VALUES (?, ?, ?, ?, ?, ?)
       `;
       const result = await executeQuery(sql, [
         data.nombre,
-        data.contacto || null,
+        data.nit || data.contacto || null,
         data.telefono || null,
         data.correo || null,
         data.direccion || null,
-        data.notas || null,
         data.estado !== undefined ? Number(data.estado) : 1
       ]);
       return result.insertId;
@@ -107,7 +108,9 @@ export class InventoryStationRepository {
       let sql = `
         SELECT ib.id_insumo, ib.nombre, ib.categoria, ib.stock_actual, ib.stock_minimo,
                ib.unidad_medida, ib.id_proveedor, ib.costo_unitario, ib.estado, ib.fecha_registro,
-               p.nombre as proveedor_nombre, p.contacto as proveedor_contacto, p.telefono as proveedor_telefono
+               p.nombre as proveedor_nombre,
+               COALESCE(p.correo, p.telefono, '') as proveedor_contacto,
+               COALESCE(p.telefono, '') as proveedor_telefono
         FROM insumo_bodega ib
         LEFT JOIN proveedor p ON ib.id_proveedor = p.id_proveedor
         WHERE ib.estado = 1
@@ -366,30 +369,50 @@ export class InventoryStationRepository {
   static async getWarehouseMovements({ idInsumo = "all", tipoMovimiento = "all", search = "", limit = 100 } = {}) {
     const s = (search || "").toLowerCase().trim();
     if (isDatabaseConnected()) {
-      let sql = `
-        SELECT mb.*, ib.nombre as insumo_nombre, ib.categoria as insumo_categoria,
-               ib.unidad_medida, ib.costo_unitario, p.nombre as proveedor_nombre
-        FROM movimiento_bodega mb
-        JOIN insumo_bodega ib ON mb.id_insumo = ib.id_insumo
-        LEFT JOIN proveedor p ON ib.id_proveedor = p.id_proveedor
-        WHERE 1=1
-      `;
-      const params = [];
-      if (idInsumo !== "all") {
-        sql += ` AND mb.id_insumo = ?`;
-        params.push(Number(idInsumo));
+      try {
+        await executeQuery(`
+          CREATE TABLE IF NOT EXISTS movimiento_bodega (
+            id_movimiento INT AUTO_INCREMENT PRIMARY KEY,
+            id_insumo INT NOT NULL,
+            tipo_movimiento VARCHAR(50) NOT NULL,
+            cantidad INT NOT NULL,
+            stock_anterior INT NOT NULL,
+            stock_nuevo INT NOT NULL,
+            observaciones TEXT NOT NULL,
+            fecha_movimiento DATETIME NOT NULL,
+            KEY fk_movimientobodega_insumo (id_insumo)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+        `);
+
+        let sql = `
+          SELECT mb.*, ib.nombre as insumo_nombre, ib.categoria as insumo_categoria,
+                 ib.unidad_medida, ib.costo_unitario, p.nombre as proveedor_nombre
+          FROM movimiento_bodega mb
+          JOIN insumo_bodega ib ON mb.id_insumo = ib.id_insumo
+          LEFT JOIN proveedor p ON ib.id_proveedor = p.id_proveedor
+          WHERE 1=1
+        `;
+        const params = [];
+        if (idInsumo !== "all") {
+          sql += ` AND mb.id_insumo = ?`;
+          params.push(Number(idInsumo));
+        }
+        if (tipoMovimiento !== "all") {
+          sql += ` AND LOWER(mb.tipo_movimiento) LIKE ?`;
+          params.push(`%${tipoMovimiento.toLowerCase()}%`);
+        }
+        if (s) {
+          sql += ` AND (LOWER(ib.nombre) LIKE ? OR LOWER(mb.observaciones) LIKE ? OR LOWER(ib.categoria) LIKE ?)`;
+          params.push(`%${s}%`, `%${s}%`, `%${s}%`);
+        }
+        sql += ` ORDER BY mb.fecha_movimiento DESC, mb.id_movimiento DESC LIMIT ?`;
+        params.push(Number(limit));
+        const rows = await executeQuery(sql, params);
+        return rows || [];
+      } catch (err) {
+        logger.error(`Error en getWarehouseMovements: ${err.message}`);
+        return [];
       }
-      if (tipoMovimiento !== "all") {
-        sql += ` AND LOWER(mb.tipo_movimiento) LIKE ?`;
-        params.push(`%${tipoMovimiento.toLowerCase()}%`);
-      }
-      if (s) {
-        sql += ` AND (LOWER(ib.nombre) LIKE ? OR LOWER(mb.observaciones) LIKE ? OR LOWER(ib.categoria) LIKE ?)`;
-        params.push(`%${s}%`, `%${s}%`, `%${s}%`);
-      }
-      sql += ` ORDER BY mb.fecha_movimiento DESC, mb.id_movimiento DESC LIMIT ?`;
-      params.push(Number(limit));
-      return await executeQuery(sql, params);
     }
 
     return (mockStore.movimientos_bodega || [])
@@ -769,14 +792,15 @@ export class InventoryStationRepository {
     return items;
   }
 
-  static async assignItemToStation({ id_barbero, id_insumo, cantidad_asignada = 1, notas = "" }) {
+  static async assignItemToStation({ id_barbero, id_insumo, cantidad_asignada = 1, notas = "", id_usuario = 1 }) {
     const now = getColombiaNowString();
     const bId = Number(id_barbero);
     const iId = Number(id_insumo);
+    const qty = Math.max(1, Number(cantidad_asignada || 1));
 
     if (isDatabaseConnected()) {
       // Verificar si ya está asignado
-      const [existing] = await executeQuery(
+      const existing = await executeQuery(
         `SELECT id_estacion_insumo FROM estacion_barbero WHERE id_barbero = ? AND id_insumo = ? LIMIT 1`,
         [bId, iId]
       );
@@ -784,15 +808,68 @@ export class InventoryStationRepository {
         throw ApiError.conflict("Este insumo ya se encuentra asignado a la estación de este barbero.");
       }
 
+      // Obtener datos del insumo para costo y stock
+      const insumoRows = await executeQuery(
+        `SELECT nombre, stock_actual, costo_unitario FROM insumo_bodega WHERE id_insumo = ? LIMIT 1`,
+        [iId]
+      );
+      const insumoData = insumoRows && insumoRows.length > 0 ? insumoRows[0] : null;
+      const unitCost = insumoData && Number(insumoData.costo_unitario) > 0 ? Number(insumoData.costo_unitario) : 15000;
+      const subtotal = qty * unitCost;
+
+      // Descontar stock si hay disponible
+      if (insumoData && Number(insumoData.stock_actual) >= qty) {
+        await executeQuery(
+          `UPDATE insumo_bodega SET stock_actual = stock_actual - ? WHERE id_insumo = ?`,
+          [qty, iId]
+        );
+      }
+
       const sql = `
         INSERT INTO estacion_barbero (id_barbero, id_insumo, cantidad_asignada, estado_semaforo, fecha_ultima_reposicion, fecha_cambio_estado, notas)
         VALUES (?, ?, ?, 'VERDE', ?, ?, ?)
       `;
-      const result = await executeQuery(sql, [bId, iId, Number(cantidad_asignada || 1), now, now, notas || ""]);
-      return result.insertId;
+      const result = await executeQuery(sql, [bId, iId, qty, now, now, notas || "Asignación inicial de insumo"]);
+      const newStationId = result.insertId;
+
+      // Registrar historial de reposición
+      await executeQuery(
+        `INSERT INTO historial_reposicion (id_barbero, id_insumo, cantidad_entregada, fecha_reposicion, dias_duracion_anterior, observaciones)
+         VALUES (?, ?, ?, ?, 0, ?)`,
+        [bId, iId, qty, now, notas || `Asignación inicial (${qty} un.)`]
+      );
+
+      // Crear Vale de Despacho automático (abastecimiento y detalle) para impactar métricas y dashboard
+      try {
+        const supplyRes = await executeQuery(
+          `INSERT INTO abastecimiento (id_barbero, id_usuario, fecha, observaciones, total_estimado, estado)
+           VALUES (?, ?, ?, ?, ?, 'Registrado')`,
+          [
+            bId,
+            Number(id_usuario || 1),
+            now,
+            notas || `Asignación a puesto: ${qty} un. de ${insumoData ? insumoData.nombre : 'Insumo'}`,
+            subtotal
+          ]
+        );
+        const supplyId = supplyRes.insertId;
+        await executeQuery(
+          `INSERT INTO abastecimiento_detalle (id_abastecimiento, id_producto, cantidad, precio_unitario, subtotal)
+           VALUES (?, ?, ?, ?, ?)`,
+          [supplyId, iId, qty, unitCost, subtotal]
+        );
+      } catch (errSupp) {
+        console.warn("[assignItemToStation] Error al registrar vale de despacho automático:", errSupp.message);
+      }
+
+      return newStationId;
     }
 
     if (!mockStore.estaciones_barberos) mockStore.estaciones_barberos = [];
+    if (!mockStore.historial_reposiciones) mockStore.historial_reposiciones = [];
+    if (!mockStore.abastecimientos) mockStore.abastecimientos = [];
+    if (!mockStore.abastecimiento_detalles) mockStore.abastecimiento_detalles = [];
+
     const exists = mockStore.estaciones_barberos.some(
       (e) =>
         Number(e.id_barbero || e.barbero_id) === bId &&
@@ -800,6 +877,14 @@ export class InventoryStationRepository {
     );
     if (exists) {
       throw ApiError.conflict("Este insumo ya se encuentra asignado a la estación de este barbero.");
+    }
+
+    const warehouseItem = (mockStore.insumos_bodega || []).find((i) => Number(i.id_insumo) === iId);
+    const unitCost = warehouseItem && Number(warehouseItem.costo_unitario) > 0 ? Number(warehouseItem.costo_unitario) : 15000;
+    const subtotal = qty * unitCost;
+
+    if (warehouseItem) {
+      warehouseItem.stock_actual = Math.max(0, Number(warehouseItem.stock_actual || 0) - qty);
     }
 
     const nextId =
@@ -816,13 +901,51 @@ export class InventoryStationRepository {
       barbero_id: bId,
       id_insumo: iId,
       insumo_id: iId,
-      cantidad_asignada: Number(cantidad_asignada || 1),
+      cantidad_asignada: qty,
       estado_semaforo: "VERDE",
       fecha_ultima_reposicion: now,
       fecha_cambio_estado: now,
-      notas: notas || ""
+      notas: notas || "Asignación inicial de insumo"
     };
     mockStore.estaciones_barberos.push(newStationItem);
+
+    // Guardar en historial mock
+    const nextHistId = Math.max(...mockStore.historial_reposiciones.map((h) => Number(h.id_historial || 0)), 0) + 1;
+    mockStore.historial_reposiciones.push({
+      id_historial: nextHistId,
+      id_barbero: bId,
+      barbero_id: bId,
+      id_insumo: iId,
+      insumo_id: iId,
+      cantidad_entregada: qty,
+      fecha_reposicion: now,
+      dias_duracion_anterior: 0,
+      observaciones: notas || `Asignación inicial (${qty} un.)`
+    });
+
+    // Guardar en abastecimiento mock
+    const nextSupplyId = Math.max(...mockStore.abastecimientos.map((a) => Number(a.id_abastecimiento || 0)), 0) + 1;
+    const nextDetId = Math.max(...mockStore.abastecimiento_detalles.map((d) => Number(d.id_abastecimiento_detalle || 0)), 0) + 1;
+
+    mockStore.abastecimientos.push({
+      id_abastecimiento: nextSupplyId,
+      id_barbero: bId,
+      id_usuario: Number(id_usuario || 1),
+      fecha: now,
+      observaciones: notas || `Asignación inicial: ${qty} un. de ${warehouseItem ? warehouseItem.nombre : 'Insumo'}`,
+      total_estimado: subtotal,
+      estado: "Registrado"
+    });
+
+    mockStore.abastecimiento_detalles.push({
+      id_abastecimiento_detalle: nextDetId,
+      id_abastecimiento: nextSupplyId,
+      id_producto: iId,
+      cantidad: qty,
+      precio_unitario: unitCost,
+      subtotal: subtotal
+    });
+
     mockStore.saveToFile();
     return nextId;
   }
@@ -849,8 +972,8 @@ export class InventoryStationRepository {
       params.push(stationId);
 
       await executeQuery(sql, params);
-      const [updated] = await executeQuery(`SELECT * FROM estacion_barbero WHERE id_estacion_insumo = ? LIMIT 1`, [stationId]);
-      return updated && updated.length > 0 ? updated[0] : null;
+      const rows = await executeQuery(`SELECT * FROM estacion_barbero WHERE id_estacion_insumo = ? LIMIT 1`, [stationId]);
+      return rows && rows.length > 0 ? rows[0] : null;
     }
 
     const item = (mockStore.estaciones_barberos || []).find((e) => Number(e.id_estacion_insumo || e.id_estacion_item) === stationId);

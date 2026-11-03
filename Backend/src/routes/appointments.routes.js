@@ -11,7 +11,20 @@ import {
 
 const router = Router();
 
-// Todas las operaciones de citas requieren autenticación
+// ==========================================
+// RUTAS PÚBLICAS DE RECORDATORIO Y REAGENDAMIENTO AUTÓNOMO
+// ==========================================
+// Webhook para recibir acciones autónomas desde WhatsApp (Confirmar, Cancelar, Reagendar)
+router.get("/whatsapp/webhook", AppointmentsController.verifyWhatsAppWebhook);
+router.post("/whatsapp/webhook", AppointmentsController.handleWhatsAppWebhook);
+
+// Consulta y aplicación de reagendamiento mediante token seguro para el cliente
+router.get("/reagendar/:token", AppointmentsController.getRescheduleInfo);
+router.post("/reagendar/:token", AppointmentsController.applyReschedule);
+
+// ==========================================
+// RUTAS ADMINISTRATIVAS Y DE ATENCIÓN (REQUIEREN AUTH)
+// ==========================================
 router.get("/", authenticate, authorizePermission("citas", "ver"), AppointmentsController.getAll);
 router.get("/:id", authenticate, authorizePermission("citas", "ver"), AppointmentsController.getById);
 
@@ -53,6 +66,21 @@ router.delete(
   authenticate,
   authorizePermission("citas", "cancelar"),
   AppointmentsController.delete
+);
+
+// Disparador manual y escaneo de recordatorios WhatsApp
+router.post(
+  "/:id/whatsapp-reminder",
+  authenticate,
+  authorizePermission("citas", "editar"),
+  AppointmentsController.sendWhatsAppReminder
+);
+
+router.post(
+  "/whatsapp/autonomous-scan",
+  authenticate,
+  authorizePermission("citas", "ver"),
+  AppointmentsController.triggerAutonomousReminders
 );
 
 export default router;

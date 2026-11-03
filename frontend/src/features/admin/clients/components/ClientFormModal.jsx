@@ -133,6 +133,28 @@ export default function ClientFormModal({ mode, formData, setFormData, onSubmit,
           <FormFieldError error={errors.correo} />
         </div>
 
+        {/* Contraseña de acceso para el portal del cliente (Solo al crear) */}
+        {isCreate && (
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">
+              Contraseña de Acceso al Portal <span className="text-xs text-muted-foreground font-normal">(Por defecto: Cliente123*)</span>
+            </label>
+            <input
+              type="text"
+              name="contrasena"
+              id="contrasena"
+              maxLength={50}
+              value={formData.contrasena || ""}
+              onChange={(e) => handleChange("contrasena", e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-input-background border border-input rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-foreground text-sm"
+              placeholder="Cliente123* (Personalizar o dejar vacío)"
+            />
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Permite a este cliente iniciar sesión con este correo y contraseña para agendar citas.
+            </p>
+          </div>
+        )}
+
         {/* Teléfono y Dirección */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -188,6 +210,26 @@ export default function ClientFormModal({ mode, formData, setFormData, onSubmit,
             </span>
           </div>
         )}
+
+        {/* Autorización WhatsApp para recordatorios autónomos */}
+        <div className="p-3.5 rounded-2xl bg-secondary/30 border border-border/80 flex items-start gap-3">
+          <input
+            type="checkbox"
+            id="autoriza_whatsapp"
+            name="autoriza_whatsapp"
+            checked={Boolean(Number(formData.autoriza_whatsapp) === 1 || formData.autoriza_whatsapp === true)}
+            onChange={(e) => handleChange("autoriza_whatsapp", e.target.checked ? 1 : 0)}
+            className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary cursor-pointer"
+          />
+          <label htmlFor="autoriza_whatsapp" className="text-xs text-foreground cursor-pointer select-none space-y-0.5">
+            <span className="font-bold block">
+              Autoriza recordatorios y gestión autónoma por WhatsApp
+            </span>
+            <span className="text-muted-foreground block text-[11px]">
+              Permite al sistema enviar recordatorios automáticos con opciones interactivas para confirmar, cancelar o reagendar turnos.
+            </span>
+          </label>
+        </div>
 
         {/* Estado del Cliente (Universal al final) */}
         <div>

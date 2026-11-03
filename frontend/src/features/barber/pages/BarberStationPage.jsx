@@ -36,6 +36,8 @@ import { useDataSync, notifyDataChange, SYNC_ENTITIES } from "../../../shared/se
 import { createNotification, dispatchNotificationUpdate } from "../../../shared/services/notificationService";
 import { getCurrentUser } from "../../auth/services/authService";
 import { exportToStyledExcel } from "../../../shared/utils/excelExporter";
+import { useSearchHighlight } from "../../admin/shared/hooks/useSearchHighlight";
+import SearchableSelect from "../../admin/shared/components/SearchableSelect";
 
 // Helper para extraer cantidad solicitada de notas
 function parseRequestedQty(notas) {
@@ -58,6 +60,8 @@ function parseBarberCustomNote(notas) {
 }
 
 export default function BarberStationPage() {
+  useSearchHighlight();
+
   const [activeTab, setActiveTab] = useState("station"); // 'station' | 'requests'
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -420,6 +424,8 @@ export default function BarberStationPage() {
         targetRole: [1, 2]
       });
 
+      dispatchNotificationUpdate();
+
       toast.success(
         `¡Solicitud de reposición enviada a bodega (${selectedItems.length} insumos, ${totalUnitsToRestock} unidades)!`,
         {
@@ -523,11 +529,11 @@ export default function BarberStationPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2 w-full sm:w-auto self-start sm:self-auto">
           <button
             type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-card border border-[#DFB755]/40 text-xs font-bold text-foreground hover:bg-muted/40 hover:text-[#DFB755] transition-all cursor-pointer shadow-sm"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-card border border-[#DFB755]/40 text-xs font-bold text-foreground hover:bg-muted/40 hover:text-[#DFB755] transition-all cursor-pointer shadow-sm"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-[#DFB755]" />
             <span>Exportar Excel</span>
@@ -537,7 +543,7 @@ export default function BarberStationPage() {
             type="button"
             onClick={() => loadStationData()}
             disabled={loading}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:bg-muted/40 transition-all cursor-pointer shadow-sm"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-bold text-foreground hover:bg-muted/40 transition-all cursor-pointer shadow-sm"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Actualizar</span>
@@ -546,7 +552,7 @@ export default function BarberStationPage() {
       </div>
 
       {/* Pestañas de Navegación del Módulo Mi Puesto */}
-      <div className="flex items-center gap-2 border-b border-border/40 pb-2 overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-border/40 pb-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => setActiveTab("station")}
@@ -692,9 +698,9 @@ export default function BarberStationPage() {
 
           {/* Barra de Filtros, Búsqueda y Acciones Rápidas (Sin líneas negras) */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-card/60 p-3.5 rounded-2xl border border-border/40 backdrop-blur-md shadow-sm">
-            <div className="flex flex-1 flex-wrap items-center gap-2.5">
+            <div className="flex flex-1 flex-wrap items-center gap-2.5 w-full">
               {/* Búsqueda por texto */}
-              <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <div className="relative flex-1 min-w-[200px] w-full sm:max-w-sm">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                 <input
                   type="text"
@@ -706,18 +712,22 @@ export default function BarberStationPage() {
               </div>
 
               {/* Filtro de Semáforo */}
-              <div className="flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-muted-foreground" />
-                <select
+              <div className="w-full sm:w-auto min-w-[210px]">
+                <SearchableSelect
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="px-3.5 py-2 rounded-xl bg-card border border-border/40 hover:border-[#DFB755]/50 focus:border-[#DFB755] text-xs text-foreground font-semibold focus:outline-none focus:ring-1 focus:ring-[#DFB755]/30 transition-colors shadow-none cursor-pointer"
-                >
-                  <option value="ALL">Todos los estados</option>
-                  <option value="ROJO">🔴 Solo Agotados</option>
-                  <option value="AMARILLO">🟡 Solo Por agotarse</option>
-                  <option value="VERDE">🟢 Solo Llenos</option>
-                </select>
+                  onChange={(val) => setStatusFilter(val || "ALL")}
+                  options={[
+                    { value: "ALL", label: "Todos los estados" },
+                    { value: "ROJO", label: "🔴 Solo Agotados" },
+                    { value: "AMARILLO", label: "🟡 Solo Por agotarse" },
+                    { value: "VERDE", label: "🟢 Solo Llenos" }
+                  ]}
+                  placeholder="Filtrar por semáforo..."
+                  icon={<Filter className="w-3.5 h-3.5 text-muted-foreground" />}
+                  size="sm"
+                  searchable={false}
+                  className="w-full"
+                />
               </div>
             </div>
 
@@ -821,6 +831,8 @@ export default function BarberStationPage() {
                   return (
                     <tr
                       key={id}
+                      id={`row-station-${id}`}
+                      data-highlight-id={`station-${id}`}
                       className={`transition-colors duration-150 ${
                         isSelected
                           ? "bg-[#DFB755]/10 border-l-4 border-l-[#DFB755]"
@@ -1274,6 +1286,8 @@ export default function BarberStationPage() {
                 return (
                   <div
                     key={id}
+                    id={`card-station-${id}`}
+                    data-highlight-id={`station-${id}`}
                     className="p-5 rounded-2xl bg-card border border-border/70 hover:border-[#DFB755]/40 transition-all shadow-xs space-y-4"
                   >
                     {/* Encabezado del Insumo */}
@@ -1360,7 +1374,7 @@ export default function BarberStationPage() {
                         <label className="block text-xs font-bold text-foreground">
                           Reportar estado al Administrador:
                         </label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {/* 1. Lleno */}
                           <button
                             type="button"

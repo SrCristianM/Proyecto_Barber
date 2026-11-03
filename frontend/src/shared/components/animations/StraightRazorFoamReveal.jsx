@@ -45,9 +45,15 @@ export default function StraightRazorFoamReveal({
         } catch (e) {}
       }, 1600);
 
+      // 3. Auto-cerrar modal tras finalizar la animación y mostrar el resultado (Requisito 9)
+      const timerAutoClose = setTimeout(() => {
+        onClose?.();
+      }, 4800);
+
       return () => {
         clearTimeout(timerStartSlice);
         clearTimeout(timerReveal);
+        clearTimeout(timerAutoClose);
       };
     }
   }, [isOpen]);

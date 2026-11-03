@@ -32,3 +32,6 @@ export function optionalAuth(req, res, next) {
   }
   next();
 }
+
+// Alias de conveniencia
+export const authenticateToken = authenticate;

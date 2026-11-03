@@ -36,13 +36,13 @@ export default function SpotlightCard({
     >
       {/* Resplandor interactivo de mouse */}
       <div
-        className="pointer-events-none absolute -inset-px transition-opacity duration-300 z-10"
+        className="pointer-events-none absolute -inset-px transition-opacity duration-300 z-0"
         style={{
           opacity,
           background: `radial-gradient(400px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 70%)`
         }}
       />
-      <div className="relative z-20 h-full">{children}</div>
+      <div className="relative z-[1] h-full">{children}</div>
     </motion.div>
   );
 }

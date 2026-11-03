@@ -1,127 +1,263 @@
-import { motion } from "motion/react";
-import { Crown, Gift, Flame, ArrowRight, ShieldCheck } from "lucide-react";
+import { useRef } from "react";
 import { Link } from "react-router";
+import { ArrowUpRight } from "lucide-react";
+import {
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useScroll,
+  useReducedMotion
+} from "motion/react";
+
+const MEMBERSHIP_PERKS = [
+  {
+    code: "01",
+    title: "Acumulación automática",
+    detail: "Cada cita completada y producto adquirido suma puntos en tu perfil digital."
+  },
+  {
+    code: "02",
+    title: "Prioridad de agenda",
+    detail: "Acceso anticipado a franjas de alta demanda los viernes y sábados."
+  },
+  {
+    code: "03",
+    title: "Cortesías de fidelidad",
+    detail: "Beneficios progresivos de nivel Bronce, Plata y Oro en servicios de autor."
+  }
+];
+
+function ProgressivePerk({ perk, index, scrollYProgress }) {
+  const start = 0.14 + index * 0.24;
+  const peak = start + 0.12;
+  const end = start + 0.26;
+
+  const opacity = useTransform(
+    scrollYProgress,
+    [start - 0.08, start, peak, end],
+    index === MEMBERSHIP_PERKS.length - 1 ? [0.22, 1, 1, 1] : [0.22, 1, 1, 0.35]
+  );
+  const y = useTransform(scrollYProgress, [start - 0.08, start], [12, 0]);
+
+  return (
+    <motion.div
+      style={{ opacity, y }}
+      className="pt-5 border-t border-[#F5F2EB]/12 will-change-[opacity,transform]"
+    >
+      <div className="font-editorial-mono text-xs text-[#C9A24A] mb-1.5">{perk.code}</div>
+      <h3 className="text-sm sm:text-base font-semibold text-[#F5F2EB] mb-1">{perk.title}</h3>
+      <p className="text-xs sm:text-sm text-[#A19B90] leading-relaxed">{perk.detail}</p>
+    </motion.div>
+  );
+}
 
 export default function LoyaltyBanner() {
-  return (
-    <section className="py-24 bg-[#0D0D0D] relative overflow-hidden">
-      {/* Background ambient glow */}
-      <div className="ambient-glow-gold w-[600px] h-[600px] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" />
+  const stageRef = useRef(null);
+  const cardRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
 
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ["start start", "end end"]
+  });
 
-          {/* Left Info (7 cols) */}
-          <motion.div
-            initial={{ opacity: 0, x: -30 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="lg:col-span-7 space-y-6"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-[2px] bg-[#C9A24A]" />
-              <span className="text-[#C9A24A] text-xs font-bold tracking-[0.25em] uppercase">
-                PROGRAMA DE RECOMPENSAS
-              </span>
+  // Scroll-scrubbed 3D card unfold + metallic light sweep
+  const scrollRotateY = useTransform(scrollYProgress, [0, 0.45, 1], [-26, 0, 6]);
+  const scrollRotateX = useTransform(scrollYProgress, [0, 0.45, 1], [16, 0, -4]);
+  const cardScale = useTransform(scrollYProgress, [0, 0.45], [0.9, 1]);
+  const sheenX = useTransform(scrollYProgress, [0.05, 0.75], ["-130%", "170%"]);
+
+  // Pointer micro-tilt layered cleanly on top
+  const mouseX = useMotionValue(0);
+  const mouseY = useMotionValue(0);
+  const pointerRotateX = useSpring(useTransform(mouseY, [-0.5, 0.5], [6, -6]), {
+    stiffness: 220,
+    damping: 26
+  });
+  const pointerRotateY = useSpring(useTransform(mouseX, [-0.5, 0.5], [-8, 8]), {
+    stiffness: 220,
+    damping: 26
+  });
+
+  const handlePointerMove = (e) => {
+    if (shouldReduceMotion || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    mouseX.set((e.clientX - rect.left) / rect.width - 0.5);
+    mouseY.set((e.clientY - rect.top) / rect.height - 0.5);
+  };
+
+  const handlePointerLeave = () => {
+    mouseX.set(0);
+    mouseY.set(0);
+  };
+
+  if (shouldReduceMotion) {
+    return (
+      <section className="py-24 bg-[#12110E] hairline-y">
+        <div className="max-w-7xl mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-7">
+            <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+              Club Tu Turno · Membresía Digital
             </div>
-
-            <h2 className="text-white text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-tight">
-              Únete al <span className="text-gold-gradient">Club VIP Tu Turno</span>
+            <h2 className="font-editorial-serif text-4xl sm:text-5xl font-semibold text-[#F5F2EB] leading-[1.03] mb-5">
+              La constancia merece{" "}
+              <span className="italic font-medium text-[#DFBC6A]">privilegios propios.</span>
             </h2>
-
-            <p className="text-[#A0A0A0] text-sm sm:text-base leading-relaxed">
-              Premia tu fidelidad. Cada visita a nuestra barbería sella tu tarjeta virtual para obtener tu 5° corte gratis, tratamientos de spa y beneficios exclusivos.
-            </p>
-
-            {/* Perks list */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
-              <div className="p-4 rounded-xl bg-[#151515] border border-white/10 flex flex-col justify-between">
-                <div className="w-9 h-9 rounded-lg bg-[#C9A24A]/20 flex items-center justify-center text-[#C9A24A] mb-3">
-                  <Flame className="w-5 h-5" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-[#F5F2EB]/10 mb-8">
+              {MEMBERSHIP_PERKS.map((perk) => (
+                <div key={perk.code}>
+                  <div className="font-editorial-mono text-xs text-[#C9A24A] mb-1">{perk.code}</div>
+                  <h3 className="text-sm font-semibold text-[#F5F2EB] mb-1">{perk.title}</h3>
+                  <p className="text-xs text-[#A19B90] leading-relaxed">{perk.detail}</p>
                 </div>
-                <h4 className="text-white font-bold text-xs mb-1">Acumula Sellos</h4>
-                <p className="text-[#7A7A7A] text-[0.7rem]">1 sello por cada corte o servicio realizado.</p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#151515] border border-white/10 flex flex-col justify-between">
-                <div className="w-9 h-9 rounded-lg bg-[#C9A24A]/20 flex items-center justify-center text-[#C9A24A] mb-3">
-                  <Gift className="w-5 h-5" />
-                </div>
-                <h4 className="text-white font-bold text-xs mb-1">5° Corte Gratis</h4>
-                <p className="text-[#7A7A7A] text-[0.7rem]">O ritual de barba bonificado cada 5 cortes.</p>
-              </div>
-
-              <div className="p-4 rounded-xl bg-[#151515] border border-white/10 flex flex-col justify-between">
-                <div className="w-9 h-9 rounded-lg bg-[#C9A24A]/20 flex items-center justify-center text-[#C9A24A] mb-3">
-                  <Crown className="w-5 h-5" />
-                </div>
-                <h4 className="text-white font-bold text-xs mb-1">Cumpleaños VIP</h4>
-                <p className="text-[#7A7A7A] text-[0.7rem]">Bebida premium y servicio de regalo.</p>
-              </div>
+              ))}
             </div>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-[#C9A24A] text-[#09090B] text-xs font-bold uppercase tracking-[0.14em]"
+            >
+              <span>Activar mi cuenta sin costo</span>
+              <ArrowUpRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
-            <div className="pt-4">
+  return (
+    <section className="relative bg-[#12110E] hairline-y">
+      {/* Mobile Clean Layout (< lg) */}
+      <div className="lg:hidden py-24 px-5 sm:px-8 max-w-3xl mx-auto">
+        <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+          Club Tu Turno · Membresía Digital
+        </div>
+        <h2 className="font-editorial-serif text-4xl sm:text-5xl font-semibold text-[#F5F2EB] leading-[1.03] mb-5">
+          La constancia merece{" "}
+          <span className="italic font-medium text-[#DFBC6A]">privilegios propios.</span>
+        </h2>
+        <p className="text-sm text-[#A19B90] leading-relaxed mb-8">
+          Al registrarte sin costo en nuestra plataforma activas tu pase digital con historial de
+          estilos y rangos exclusivos.
+        </p>
+
+        <div className="space-y-5 mb-8">
+          {MEMBERSHIP_PERKS.map((perk) => (
+            <div key={perk.code} className="pt-4 border-t border-[#F5F2EB]/10">
+              <div className="font-editorial-mono text-xs text-[#C9A24A] mb-1">{perk.code}</div>
+              <h3 className="text-sm font-semibold text-[#F5F2EB] mb-1">{perk.title}</h3>
+              <p className="text-xs text-[#A19B90] leading-relaxed">{perk.detail}</p>
+            </div>
+          ))}
+        </div>
+
+        <Link
+          to="/register"
+          className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-[#C9A24A] text-[#09090B] text-xs font-bold uppercase tracking-[0.14em]"
+        >
+          <span>Activar mi cuenta sin costo</span>
+          <ArrowUpRight className="w-4 h-4" />
+        </Link>
+      </div>
+
+      {/* Desktop Pinned 3D Unfold & Progressive Perks Stage (>= lg) */}
+      <div ref={stageRef} className="hidden lg:block relative h-[195vh]">
+        <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center">
+          <div className="max-w-7xl w-full mx-auto px-8 grid grid-cols-12 gap-16 items-center">
+            {/* Left 7 Columns: Progressive Perks */}
+            <div className="col-span-7">
+              <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+                Club Tu Turno · Membresía Digital
+              </div>
+              <h2 className="font-editorial-serif text-5xl xl:text-6xl font-semibold text-[#F5F2EB] leading-[1.03] mb-5">
+                La constancia merece{" "}
+                <span className="italic font-medium text-[#DFBC6A]">privilegios propios.</span>
+              </h2>
+              <p className="text-base text-[#A19B90] max-w-xl leading-relaxed mb-9">
+                Al registrarte sin costo en nuestra plataforma activas tu pase digital. Consulta tu
+                historial de estilos, reprograma en un toque y desbloquea beneficios por rango.
+              </p>
+
+              <div className="grid grid-cols-3 gap-6 mb-10">
+                {MEMBERSHIP_PERKS.map((perk, idx) => (
+                  <ProgressivePerk
+                    key={perk.code}
+                    perk={perk}
+                    index={idx}
+                    scrollYProgress={scrollYProgress}
+                  />
+                ))}
+              </div>
+
               <Link
-                to="/login"
-                className="inline-flex items-center gap-2 px-8 py-4 bg-[#C9A24A] text-black font-extrabold text-xs tracking-wider rounded-xl shadow-[0_0_25px_rgba(201,162,74,0.35)] hover:bg-[#E0B85C] transition-all"
+                to="/register"
+                className="group inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-[#C9A24A] hover:bg-[#DFBC6A] text-[#09090B] text-xs font-bold uppercase tracking-[0.14em] transition-colors"
               >
-                <span>CREAR MI CUENTA Y EMPEZAR A ACUMULAR</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Activar mi cuenta sin costo</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
             </div>
-          </motion.div>
 
-          {/* Right Virtual Membership Card (5 cols) */}
-          <motion.div
-            initial={{ opacity: 0, x: 30, rotateY: 15 }}
-            whileInView={{ opacity: 1, x: 0, rotateY: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
-            className="lg:col-span-5 flex justify-center"
-          >
-            <div className="relative w-full max-w-sm h-56 sm:h-64 rounded-2xl p-6 bg-gradient-to-br from-[#242424] via-[#16140E] to-[#0A0A0A] border border-[#C9A24A]/50 shadow-[0_20px_50px_rgba(201,162,74,0.3)] flex flex-col justify-between overflow-hidden group">
-              {/* Shine beam overlay */}
-              <div className="absolute top-0 right-0 -mr-16 -mt-16 w-48 h-48 bg-gradient-to-br from-[#C9A24A]/30 to-transparent rounded-full filter blur-2xl pointer-events-none" />
+            {/* Right 5 Columns: Scroll-Unfolding 3D Obsidian Pass */}
+            <div style={{ perspective: 1200 }} className="col-span-5 flex justify-center">
+              <motion.div
+                style={{
+                  rotateY: scrollRotateY,
+                  rotateX: scrollRotateX,
+                  scale: cardScale
+                }}
+                className="w-full max-w-[410px] will-change-transform"
+              >
+                <motion.div
+                  ref={cardRef}
+                  onPointerMove={handlePointerMove}
+                  onPointerLeave={handlePointerLeave}
+                  style={{ rotateX: pointerRotateX, rotateY: pointerRotateY }}
+                  className="w-full aspect-[1.58/1] rounded-2xl p-7 bg-gradient-to-br from-[#1E1C18] via-[#0F0E0C] to-[#080809] border border-[#C9A24A]/50 shadow-[0_36px_80px_rgba(0,0,0,0.82)] flex flex-col justify-between relative overflow-hidden select-none will-change-transform"
+                >
+                  {/* Scroll-Scrubbed Diagonal Specular Brass Sheen */}
+                  <motion.div
+                    aria-hidden="true"
+                    style={{ x: sheenX }}
+                    className="absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-[#DFBC6A]/18 to-transparent pointer-events-none"
+                  />
 
-              {/* Card Top */}
-              <div className="flex items-center justify-between z-10">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[#C9A24A]/20 border border-[#C9A24A] flex items-center justify-center">
-                    <Crown className="w-4 h-4 text-[#C9A24A]" />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-3 rounded-xl border border-[#C9A24A]/18 pointer-events-none"
+                  />
+
+                  <div className="relative z-10 flex items-start justify-between">
+                    <div>
+                      <div className="font-editorial-serif text-lg font-semibold tracking-[0.14em] text-[#DFBC6A]">
+                        TU TURNO
+                      </div>
+                      <div className="font-editorial-mono text-[0.56rem] uppercase tracking-[0.26em] text-[#A19B90]">
+                        Black Pass · Socio
+                      </div>
+                    </div>
+
+                    <div className="w-10 h-7 rounded-md bg-gradient-to-br from-[#DFBC6A]/85 to-[#8E6F2B]/85 border border-[#F5F2EB]/25" />
                   </div>
-                  <div>
-                    <div className="text-white font-black text-xs tracking-widest">TU TURNO</div>
-                    <div className="text-[#C9A24A] text-[0.55rem] font-bold tracking-[0.2em]">VIP BLACK PASS</div>
-                  </div>
-                </div>
-                <div className="w-10 h-7 rounded-md bg-gradient-to-r from-amber-200 to-amber-500 opacity-80 border border-amber-600/40" />
-              </div>
 
-              {/* Card Middle */}
-              <div className="z-10 my-auto">
-                <div className="text-[#7A7A7A] text-[0.65rem] tracking-widest uppercase">Número de Miembro</div>
-                <div className="text-white font-mono text-sm sm:text-base tracking-[0.2em] font-semibold mt-0.5">
-                  TT-7892 • GOLD TIER
-                </div>
-              </div>
-
-              {/* Card Bottom */}
-              <div className="flex items-end justify-between z-10 pt-2 border-t border-white/10">
-                <div>
-                  <div className="text-[#7A7A7A] text-[0.58rem] tracking-wider uppercase">Titular</div>
-                  <div className="text-white text-xs font-bold">CLIENTE DISTINGUIDO</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[#7A7A7A] text-[0.58rem] tracking-wider uppercase">Estado</div>
-                  <div className="text-emerald-400 text-xs font-bold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    ACTIVO
+                  <div className="relative z-10">
+                    <div className="font-editorial-mono text-[0.6rem] uppercase tracking-[0.22em] text-[#A19B90] mb-1">
+                      Rango Oro · Portal Cliente
+                    </div>
+                    <div className="flex items-end justify-between gap-4 pt-2 border-t border-[#F5F2EB]/10">
+                      <span className="font-editorial-mono text-xs tracking-[0.22em] text-[#F5F2EB]">
+                        ••••  ••••  2026
+                      </span>
+                      <span className="font-editorial-mono text-[0.62rem] uppercase tracking-[0.16em] text-[#C9A24A]">
+                        Activo 24/7
+                      </span>
+                    </div>
                   </div>
-                </div>
-              </div>
+                </motion.div>
+              </motion.div>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

@@ -49,6 +49,7 @@ export const env = {
   CORS_ORIGIN: corsOrigins,
   MAX_FILE_SIZE_MB: Number(process.env.MAX_FILE_SIZE_MB) || 5,
   UPLOAD_PATH: process.env.UPLOAD_PATH || "uploads",
+  FRONTEND_URL: process.env.FRONTEND_URL || "http://localhost:5173",
   DB_MOCK_FALLBACK: process.env.DB_MOCK_FALLBACK === "true" || (process.env.NODE_ENV !== "production" && process.env.DB_MOCK_FALLBACK !== "false"),
   EMAIL: {
     HOST: process.env.SMTP_HOST || process.env.EMAIL_HOST || "",

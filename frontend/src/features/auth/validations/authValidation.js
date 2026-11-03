@@ -6,6 +6,7 @@ import {
   validatePhone,
   validateStringLength
 } from "../../../shared/validations/commonValidators";
+import { getDocumentRule } from "../../../shared/constants/documentTypes";
 
 /**
  * Valida formulario de inicio de sesión.
@@ -58,11 +59,19 @@ export function validateRegisterForm(formData) {
     }
   }
 
-  // Documento (Opcional, min 5 max 20)
+  // Documento (Opcional, según reglas del tipo de documento seleccionado)
   if (formData.documento && formData.documento.trim() !== "") {
     const docClean = formData.documento.trim();
-    if (docClean.length < 5 || docClean.length > 20) {
-      errors.documento = "El documento debe tener entre 5 y 20 caracteres.";
+    const docRule = getDocumentRule(formData.tipo_documento);
+
+    if (docRule.mode === "numeric" && !/^[0-9]+$/.test(docClean)) {
+      errors.documento = `Para ${docRule.label} (${docRule.code}), solo se permiten números.`;
+    } else if (docRule.mode === "alphanumeric" && !/^[a-zA-Z0-9]+$/.test(docClean)) {
+      errors.documento = `Para ${docRule.label} (${docRule.code}), solo se permiten letras y números.`;
+    } else if (docRule.mode === "alpha" && !/^[a-zA-ZáéíóúÁÉÍÓÚñÑ]+$/.test(docClean)) {
+      errors.documento = `Para ${docRule.label} (${docRule.code}), solo se permiten letras.`;
+    } else if (docClean.length < docRule.minLength || docClean.length > docRule.maxLength) {
+      errors.documento = `${docRule.label} debe tener entre ${docRule.minLength} y ${docRule.maxLength} caracteres.`;
     }
   }
 

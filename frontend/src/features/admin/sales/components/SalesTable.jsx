@@ -1,9 +1,11 @@
+import { useState, useEffect, useMemo } from "react";
 import { DollarSign, Eye, Edit, Ban } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 import { clients } from "../hooks/useSales";
 
 export default function SalesTable({
-  sales,
+  sales = [],
   totalCount,
   sortField,
   sortDir,
@@ -15,6 +17,22 @@ export default function SalesTable({
   canEdit = true,
   canAnular = true
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [sales.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((sales?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedSales = useMemo(() => {
+    if (!sales) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return sales.slice(start, start + itemsPerPage);
+  }, [sales, validPage, itemsPerPage]);
+
   const getClientName = (id_cliente, sale) => {
     if (sale?.cliente_nombre) return sale.cliente_nombre;
     const c = clients.find((client) => client.id_cliente === Number(id_cliente));
@@ -48,7 +66,7 @@ export default function SalesTable({
             </tr>
           </thead>
           <tbody>
-            {sales.map((sale) => {
+            {paginatedSales.map((sale) => {
               const isAnulada = sale.estado !== "Activa";
               return (
                 <tr
@@ -141,16 +159,15 @@ export default function SalesTable({
         </table>
       </div>
 
-      <div className="flex items-center justify-between mt-4 pt-4 border-t border-border">
-        <p className="text-sm text-muted-foreground">
-          Mostrando {sales.length} de {totalCount} ventas
-        </p>
-        <div className="flex items-center gap-1">
-          <button className="px-3 py-1.5 border border-border rounded-lg hover:bg-accent text-foreground text-xs transition-colors">Anterior</button>
-          <button className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs">1</button>
-          <button className="px-3 py-1.5 border border-border rounded-lg hover:bg-accent text-foreground text-xs transition-colors">Siguiente</button>
-        </div>
-      </div>
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={sales.length}
+        currentItemsCount={paginatedSales.length}
+        itemsPerPage={itemsPerPage}
+        entityName="ventas"
+      />
     </>
   );
 }

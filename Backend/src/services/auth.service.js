@@ -3,6 +3,7 @@ import net from "net";
 import { EmailService } from "./email.service.js";
 import { PasswordResetRepository } from "../models/passwordReset.model.js";
 import { AuthRepository } from "../models/auth.model.js";
+import { UsersRepository } from "../models/users.model.js";
 import { NotificationsService } from "./notifications.service.js";
 import { hashPassword, comparePassword } from "../utils/password.js";
 import { signToken } from "../utils/jwt.js";
@@ -143,6 +144,20 @@ export class AuthService {
       throw ApiError.forbidden("Tu cuenta se encuentra inactiva. Comunícate con el administrador.", "USER_INACTIVE");
     }
 
+    if (user.cuenta_activada === 0 && user.token_invitacion) {
+      throw ApiError.forbidden(
+        "Tu cuenta fue creada por invitación y aún no ha sido activada. Por favor revisa tu correo electrónico para definir tu contraseña y activar tu cuenta.",
+        "USER_INVITATION_PENDING_LOGIN"
+      );
+    }
+
+    if (user.cuenta_activada === 0 && user.token_invitacion) {
+      throw ApiError.forbidden(
+        "Tu cuenta fue creada por invitación y aún no ha sido activada. Por favor revisa tu correo electrónico para definir tu contraseña y activar tu cuenta.",
+        "USER_INVITATION_PENDING_GOOGLE"
+      );
+    }
+
     return {
       exists: true,
       email: cleanEmail,
@@ -209,6 +224,8 @@ export class AuthService {
       nombre: user.nombre,
       apellido: user.apellido,
       documento: user.documento || null,
+      id_cliente,
+      id_barbero,
       permisos
     };
 
@@ -252,6 +269,12 @@ export class AuthService {
     // Obtener permisos asignados al rol
     const permisos = await AuthRepository.getUserPermissions(user.id_rol);
 
+    // Obtener perfiles de cliente y barbero
+    const clientProfile = await AuthRepository.findClientByUserId(user.id_usuario);
+    const barberProfile = await AuthRepository.findBarberByUserId(user.id_usuario);
+    const id_cliente = clientProfile ? clientProfile.id_cliente : null;
+    const id_barbero = barberProfile ? barberProfile.id_barbero : null;
+
     // Generar token JWT
     const tokenPayload = {
       id_usuario: user.id_usuario,
@@ -261,6 +284,8 @@ export class AuthService {
       nombre: user.nombre,
       apellido: user.apellido,
       documento: user.documento || null,
+      id_cliente,
+      id_barbero,
       permisos
     };
 
@@ -268,11 +293,6 @@ export class AuthService {
 
     // Omitir contraseña en respuesta
     const { contrasena, ...safeUser } = user;
-    const clientProfile = await AuthRepository.findClientByUserId(user.id_usuario);
-    const barberProfile = await AuthRepository.findBarberByUserId(user.id_usuario);
-
-    const id_cliente = clientProfile ? clientProfile.id_cliente : null;
-    const id_barbero = barberProfile ? barberProfile.id_barbero : null;
 
     return {
       token,
@@ -497,5 +517,104 @@ export class AuthService {
 
   static async logout(userId, ipAddress) {
     return true;
+  }
+  static async getInvitation(token) {
+    if (!token || typeof token !== "string" || !token.trim()) {
+      throw ApiError.badRequest("El token de invitación es requerido.");
+    }
+
+    const cleanToken = token.trim();
+    const user = await UsersRepository.findByInvitationToken(cleanToken);
+    if (!user) {
+      throw ApiError.notFound("El enlace de invitación es inválido o ya ha sido utilizado.");
+    }
+
+    if (user.fecha_expiracion_invitacion && new Date(user.fecha_expiracion_invitacion) < new Date()) {
+      throw ApiError.badRequest("El enlace de invitación ha expirado. Por favor solicita al administrador que te reenvíe una nueva invitación.");
+    }
+
+    return {
+      id_usuario: user.id_usuario,
+      nombre: user.nombre,
+      apellido: user.apellido,
+      correo: user.correo,
+      documento: user.documento || null,
+      rol: user.rol,
+      id_rol: user.id_rol
+    };
+  }
+
+  static async activateAccount(token, contrasena) {
+    if (!token || typeof token !== "string" || !token.trim()) {
+      throw ApiError.badRequest("El token de invitación es requerido.");
+    }
+
+    if (!contrasena || typeof contrasena !== "string" || contrasena.length < 8) {
+      throw ApiError.badRequest("La contraseña debe tener al menos 8 caracteres.");
+    }
+
+    const cleanToken = token.trim();
+    const user = await UsersRepository.findByInvitationToken(cleanToken);
+    if (!user) {
+      throw ApiError.notFound("El enlace de invitación es inválido o ya ha sido utilizado.");
+    }
+
+    if (user.fecha_expiracion_invitacion && new Date(user.fecha_expiracion_invitacion) < new Date()) {
+      throw ApiError.badRequest("El enlace de invitación ha expirado. Por favor solicita al administrador que te reenvíe una nueva invitación.");
+    }
+
+    const hashedPassword = await hashPassword(contrasena);
+    await UsersRepository.activateAccount(user.id_usuario, hashedPassword);
+
+    const activatedUser = await AuthRepository.findByEmail(user.correo);
+    const permisos = await AuthRepository.getUserPermissions(activatedUser.id_rol);
+    const clientProfile = await AuthRepository.findClientByUserId(activatedUser.id_usuario);
+    const barberProfile = await AuthRepository.findBarberByUserId(activatedUser.id_usuario);
+
+    const id_cliente = clientProfile ? clientProfile.id_cliente : null;
+    const id_barbero = barberProfile ? barberProfile.id_barbero : null;
+
+    const tokenPayload = {
+      id_usuario: activatedUser.id_usuario,
+      correo: activatedUser.correo,
+      id_rol: activatedUser.id_rol,
+      rol: activatedUser.rol,
+      nombre: activatedUser.nombre,
+      apellido: activatedUser.apellido,
+      documento: activatedUser.documento || null,
+      id_cliente,
+      id_barbero,
+      permisos
+    };
+
+    const jwtToken = signToken(tokenPayload);
+    const { contrasena: _pwd, ...safeUser } = activatedUser;
+
+    try {
+      NotificationsService.createCustomNotification({
+        type: "auth",
+        title: "¡Cuenta activada exitosamente!",
+        description: `Bienvenido a Tu Turno Barber, ${user.nombre}. Tu cuenta ha sido activada y tu contraseña configurada.`,
+        id_usuario: user.id_usuario,
+        route: "/dashboard"
+      });
+    } catch (_) {}
+
+    return {
+      token: jwtToken,
+      user: {
+        ...safeUser,
+        permisos,
+        cliente: clientProfile,
+        barbero: barberProfile,
+        id_cliente,
+        id_barbero
+      },
+      cliente: clientProfile,
+      barbero: barberProfile,
+      id_cliente,
+      id_barbero,
+      message: "Cuenta activada exitosamente."
+    };
   }
 }

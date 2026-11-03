@@ -260,6 +260,147 @@ export class EmailService {
       logger.warn(`[EmailService] No se pudo enviar confirmación de cambio de contraseña: ${e.message}`);
     }
   }
+
+  /**
+   * Envía correo de invitación para activar cuenta y configurar contraseña
+   */
+  static async sendAccountInvitationEmail({ to, name, roleName, token, expiresHours = 48, activationUrl }) {
+    const fromAddress = env.EMAIL?.FROM || '"Tu Turno Barber" <tuturnobarber@gmail.com>';
+    const recipientName = name || "Usuario";
+    const userRole = roleName || "Miembro del Equipo";
+    const targetUrl = activationUrl || `${env.FRONTEND_URL}/activar-cuenta/${token}`;
+
+    const htmlContent = `
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invitación a Tu Turno Barber</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #121212; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #FFFFFF;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #121212; padding: 30px 15px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 560px; background-color: #1A1A1A; border: 1px solid #C9A24A; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.5);">
+          <!-- Header -->
+          <tr>
+            <td style="background: linear-gradient(135deg, #1A1A1A 0%, #2A2415 100%); padding: 32px 24px; text-align: center; border-bottom: 2px solid #C9A24A;">
+              <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 2px; color: #C9A24A;">TU TURNO BARBER</h1>
+              <p style="margin: 6px 0 0 0; font-size: 13px; color: #A0A0A0; letter-spacing: 1px; text-transform: uppercase;">Invitación de Acceso al Sistema</p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding: 32px 28px;">
+              <h2 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #FFFFFF;">¡Te damos la bienvenida al equipo!</h2>
+              <p style="margin: 0 0 16px 0; font-size: 14px; line-height: 1.6; color: #CCCCCC;">
+                Hola <strong style="color: #FFFFFF;">${recipientName}</strong>, se ha creado tu cuenta en la plataforma de <strong>Tu Turno Barber</strong> con el rol de <strong style="color: #C9A24A;">${userRole}</strong>.
+              </p>
+              <p style="margin: 0 0 24px 0; font-size: 14px; line-height: 1.6; color: #CCCCCC;">
+                Por tu total privacidad y seguridad, ningún administrador conoce ni define tu clave de acceso. Para comenzar a usar la plataforma, haz clic en el siguiente botón para verificar tu correo y establecer tu contraseña personal:
+              </p>
+
+              <!-- CTA Button -->
+              <div style="text-align: center; margin: 32px 0;">
+                <a href="${targetUrl}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #E8C466 0%, #DDAE41 100%); color: #000000; font-weight: 800; font-size: 15px; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 4px 16px rgba(201, 162, 74, 0.4); text-transform: uppercase; letter-spacing: 1px;">
+                  Activar Cuenta y Crear Contraseña
+                </a>
+              </div>
+
+              <!-- Expiration Notice -->
+              <div style="background-color: #121212; border: 1px solid #333333; border-radius: 10px; padding: 14px 16px; margin: 24px 0 16px 0; text-align: center;">
+                <p style="margin: 0; font-size: 12px; color: #A0A0A0;">
+                  ⏱️ Este enlace es de un solo uso y expirará en <strong style="color: #E8C466;">${expiresHours} horas</strong>.
+                </p>
+              </div>
+
+              <!-- Fallback Direct Link -->
+              <p style="margin: 20px 0 6px 0; font-size: 12px; color: #888888;">
+                Si el botón no funciona, copia y pega el siguiente enlace directo en tu navegador web:
+              </p>
+              <p style="margin: 0 0 20px 0; font-size: 11px; word-break: break-all; color: #C9A24A; background-color: #121212; padding: 10px; border-radius: 8px;">
+                <a href="${targetUrl}" style="color: #C9A24A; text-decoration: underline;">${targetUrl}</a>
+              </p>
+
+              <!-- Security Warning -->
+              <div style="background-color: rgba(201, 162, 74, 0.08); border-left: 3px solid #C9A24A; padding: 12px 14px; border-radius: 4px; margin-top: 20px;">
+                <p style="margin: 0; font-size: 11px; line-height: 1.5; color: #D4AF37;">
+                  <strong>Seguridad:</strong> Si tú no esperabas esta invitación, puedes ignorar este mensaje.
+                </p>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color: #141414; padding: 20px 24px; text-align: center; border-top: 1px solid #2D2D2D;">
+              <p style="margin: 0; font-size: 11px; color: #666666;">
+                © ${new Date().getFullYear()} Tu Turno Barber. Todos los derechos reservados.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`;
+
+    try {
+      const activeTransporter = await EmailService.getTransporter();
+
+      if (!activeTransporter) {
+        logger.warn(`⚠️ [EmailService] No hay transporte activo. Enlace de activación para ${to}: ${targetUrl}`);
+        return {
+          success: true,
+          previewUrl: null,
+          token,
+          activationUrl: targetUrl
+        };
+      }
+
+      const info = await activeTransporter.sendMail({
+        from: fromAddress,
+        to,
+        subject: `¡Bienvenido a Tu Turno Barber! Activa tu cuenta (${userRole})`,
+        text: `Hola ${recipientName},\n\nSe ha creado tu cuenta en Tu Turno Barber con el rol de ${userRole}.\n\nPara activar tu cuenta y configurar tu contraseña privada, ingresa al siguiente enlace:\n${targetUrl}\n\nEste enlace expira en ${expiresHours} horas.`,
+        html: htmlContent
+      });
+
+      const previewUrl = nodemailer.getTestMessageUrl(info);
+
+      console.log("\x1b[36m%s\x1b[0m", "============================================================");
+      console.log("\x1b[33m%s\x1b[0m", `📬 CORREO DE INVITACIÓN ENVIADO CON ÉXITO`);
+      console.log(`   Para: ${to} (${recipientName})`);
+      console.log(`   Rol: ${userRole}`);
+      console.log(`   Enlace: ${targetUrl}`);
+      if (previewUrl) {
+        console.log("\x1b[32m%s\x1b[0m", `   🔗 Vista previa Ethereal: ${previewUrl}`);
+      } else {
+        console.log(`   Enviado vía servidor SMTP directo`);
+      }
+      console.log("\x1b[36m%s\x1b[0m", "============================================================");
+
+      return {
+        success: true,
+        messageId: info.messageId,
+        previewUrl: previewUrl || null,
+        token,
+        activationUrl: targetUrl
+      };
+    } catch (error) {
+      logger.error(`❌ [EmailService] Error enviando invitación a ${to}: ${error.message}`);
+      return {
+        success: false,
+        error: error.message,
+        token,
+        activationUrl: targetUrl
+      };
+    }
+  }
 }
 
 export default EmailService;

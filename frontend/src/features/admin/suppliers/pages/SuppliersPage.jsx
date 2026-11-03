@@ -108,7 +108,7 @@ export default function SuppliersPage() {
       {/* Contenedor Principal */}
       <div className="bg-card border border-border rounded-xl p-3.5 sm:p-5 shadow-xs">
         {/* Barra de Filtros Estandarizada */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
+        <div className="relative z-20 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             {/* SearchBar */}
             <SearchBar

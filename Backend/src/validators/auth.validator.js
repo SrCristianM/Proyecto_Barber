@@ -31,8 +31,23 @@ export const registerValidation = [
   body("documento")
     .optional({ checkFalsy: true })
     .trim()
-    .isLength({ min: 5, max: 20 })
-    .withMessage("El documento debe tener entre 5 y 20 caracteres."),
+    .custom((value, { req }) => {
+      const tipo = (req.body.tipo_documento || "CC").trim().toUpperCase();
+      const numericTypes = ["CC", "TI", "NIT"];
+      if (numericTypes.includes(tipo)) {
+        if (!/^[0-9]+$/.test(value)) {
+          throw new Error(`Para el tipo de documento ${tipo}, solo se permiten números.`);
+        }
+      } else {
+        if (!/^[a-zA-Z0-9]+$/.test(value)) {
+          throw new Error(`Para el tipo de documento ${tipo}, solo se permiten letras y números.`);
+        }
+      }
+      if (value.length < 5 || value.length > 20) {
+        throw new Error("El documento debe tener entre 5 y 20 caracteres.");
+      }
+      return true;
+    }),
   body("correo")
     .trim()
     .isEmail()
@@ -88,8 +103,23 @@ export const updateProfileValidation = [
   body("documento")
     .optional({ checkFalsy: true })
     .trim()
-    .isLength({ min: 5, max: 20 })
-    .withMessage("El documento debe tener entre 5 y 20 caracteres."),
+    .custom((value, { req }) => {
+      const tipo = (req.body.tipo_documento || "CC").trim().toUpperCase();
+      const numericTypes = ["CC", "TI", "NIT"];
+      if (numericTypes.includes(tipo)) {
+        if (!/^[0-9]+$/.test(value)) {
+          throw new Error(`Para el tipo de documento ${tipo}, solo se permiten números.`);
+        }
+      } else {
+        if (!/^[a-zA-Z0-9]+$/.test(value)) {
+          throw new Error(`Para el tipo de documento ${tipo}, solo se permiten letras y números.`);
+        }
+      }
+      if (value.length < 5 || value.length > 20) {
+        throw new Error("El documento debe tener entre 5 y 20 caracteres.");
+      }
+      return true;
+    }),
   body("telefono").optional({ nullable: true }).trim(),
   body("imagen_url").optional({ nullable: true }),
   body("avatar_url").optional({ nullable: true }),

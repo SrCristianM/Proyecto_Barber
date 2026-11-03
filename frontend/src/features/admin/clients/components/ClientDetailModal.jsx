@@ -207,10 +207,16 @@ export default function ClientDetailModal({ client, onEdit, onClose }) {
             <p className="text-sm font-medium text-foreground">{client.direccion || "No especificada"}</p>
           </div>
 
-          <div className="sm:col-span-2 pt-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
-            <span>Usuario del Sistema Vinculado: <strong className="text-foreground">Cuenta ID #{client.id_usuario}</strong></span>
-            <div className="flex items-center gap-1.5">
-              <span>Estado del Cliente:</span>
+          <div className="sm:col-span-2 pt-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-2">
+            <span>Usuario Vinculado: <strong className="text-foreground">Cuenta ID #{client.id_usuario}</strong></span>
+            <div className="flex items-center gap-2">
+              <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
+                Number(client.autoriza_whatsapp) === 1
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                  : "bg-muted text-muted-foreground border-border"
+              }`}>
+                {Number(client.autoriza_whatsapp) === 1 ? "✓ WhatsApp Autorizado" : "✕ WhatsApp No Autorizado"}
+              </span>
               <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${
                 client.estado === 1
                   ? "bg-success/10 text-success border-success/20"

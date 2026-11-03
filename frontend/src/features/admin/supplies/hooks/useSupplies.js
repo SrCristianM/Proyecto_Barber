@@ -4,8 +4,25 @@ import { apiRequest } from "../../../../shared/api/apiClient.js";
 import { getCurrentUser } from "../../../auth/services/authService.js";
 import { notifyDataChange, useDataSync, SYNC_ENTITIES } from "../../../../shared/services/dataSyncService";
 import { dispatchNotificationUpdate } from "../../../../shared/services/notificationService";
+import { getColombiaDateString, matchesPeriodFilter } from "../../../../shared/utils/dateUtils.js";
 
 export function useSupplies() {
+  const todayStr = getColombiaDateString();
+  const currentYear = todayStr.substring(0, 4);
+  const currentMonth = todayStr.substring(5, 7);
+
+  // Estados de filtrado temporal para métricas de despachos
+  const [suppliesPeriod, setSuppliesPeriod] = useState("month"); // 'day' | 'week' | 'month' | 'year' | 'all'
+  const [suppliesYear, setSuppliesYear] = useState(currentYear);
+  const [suppliesMonth, setSuppliesMonth] = useState(currentMonth);
+  const [suppliesDate, setSuppliesDate] = useState(todayStr);
+
+  const resetSuppliesPeriodFilters = useCallback(() => {
+    setSuppliesPeriod("month");
+    setSuppliesYear(currentYear);
+    setSuppliesMonth(currentMonth);
+    setSuppliesDate(todayStr);
+  }, [currentYear, currentMonth, todayStr]);
   const [supplies, setSupplies] = useState(() => {
     try {
       const stored = localStorage.getItem("barber_supplies_db");
@@ -481,21 +498,63 @@ export function useSupplies() {
       });
   }, [supplies, searchTerm, statusFilter, barberFilter, startDate, endDate, sortField, sortDir]);
 
-  // Métricas rápidas del módulo
+  // Años disponibles calculados dinámicamente de los despachos reales
+  const suppliesAvailableYears = useMemo(() => {
+    const years = new Set([
+      String(Number(currentYear) + 1),
+      currentYear,
+      String(Number(currentYear) - 1),
+      String(Number(currentYear) - 2)
+    ]);
+    (supplies || []).forEach((s) => {
+      if (s.fecha) {
+        const y = String(s.fecha).substring(0, 4);
+        if (y && !isNaN(Number(y))) years.add(y);
+      }
+    });
+    return Array.from(years).sort((a, b) => Number(b) - Number(a));
+  }, [supplies, currentYear]);
+
+  // Etiqueta legible del periodo
+  const suppliesPeriodLabel = useMemo(() => {
+    if (suppliesPeriod === "day") {
+      const d = suppliesDate || todayStr;
+      return d === todayStr ? `hoy (${d})` : `el día ${d}`;
+    }
+    if (suppliesPeriod === "week") {
+      return "la semana en curso";
+    }
+    if (suppliesPeriod === "month") {
+      const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+      const mIdx = parseInt(suppliesMonth || currentMonth, 10) - 1;
+      const mName = months[mIdx] || "este mes";
+      return `${mName} de ${suppliesYear || currentYear}`;
+    }
+    if (suppliesPeriod === "year") {
+      return `el año ${suppliesYear || currentYear}`;
+    }
+    return "todo el histórico";
+  }, [suppliesPeriod, suppliesDate, suppliesMonth, suppliesYear, todayStr, currentMonth, currentYear]);
+
+  // Métricas rápidas del módulo sincronizadas con el filtro temporal (100% datos reales)
   const quickStats = useMemo(() => {
-    const activeList = supplies.filter((s) => s.estado !== "Anulado");
-    const now = new Date();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(now.getDate() - 30);
-    const thirtyDaysStr = thirtyDaysAgo.toISOString().split("T")[0];
+    const activeList = (supplies || []).filter((s) => s.estado !== "Anulado");
 
-    const monthList = activeList.filter((s) => (s.fecha ? s.fecha.substring(0, 10) >= thirtyDaysStr : true));
+    // Filtrar por período usando matchesPeriodFilter
+    const filteredPeriodList = activeList.filter((s) =>
+      matchesPeriodFilter(s.fecha, {
+        period: suppliesPeriod,
+        year: suppliesYear,
+        month: suppliesMonth,
+        date: suppliesDate
+      })
+    );
 
-    let monthUnits = 0;
-    let monthCost = 0;
+    let periodUnits = 0;
+    let periodCost = 0;
     const barberCounts = {};
 
-    monthList.forEach((s) => {
+    filteredPeriodList.forEach((s) => {
       let supplyCost = Number(s.total_estimado || 0);
       let supplyUnits = 0;
 
@@ -512,8 +571,8 @@ export function useSupplies() {
         supplyUnits += Number(s.cantidad || s.total_articulos || 0);
       }
 
-      monthCost += supplyCost;
-      monthUnits += supplyUnits;
+      periodCost += supplyCost;
+      periodUnits += supplyUnits;
 
       const bName = s.barbero_nombre || "Barbero";
       barberCounts[bName] = (barberCounts[bName] || 0) + 1;
@@ -529,12 +588,17 @@ export function useSupplies() {
     });
 
     return {
-      monthUnits,
-      monthCost,
-      monthDispatches: monthList.length,
-      topBarber
+      periodUnits,
+      periodCost,
+      periodDispatches: filteredPeriodList.length,
+      topBarber,
+      periodLabel: suppliesPeriodLabel,
+      // Compatibilidad con props anteriores:
+      monthUnits: periodUnits,
+      monthCost: periodCost,
+      monthDispatches: filteredPeriodList.length
     };
-  }, [supplies]);
+  }, [supplies, suppliesPeriod, suppliesYear, suppliesMonth, suppliesDate, suppliesPeriodLabel]);
 
   return {
     supplies,
@@ -577,6 +641,18 @@ export function useSupplies() {
     handleCreateSupply,
     handleCancelSupply,
     quickStats,
+    // Filtros temporales de métricas de abastecimiento
+    suppliesPeriod,
+    setSuppliesPeriod,
+    suppliesYear,
+    setSuppliesYear,
+    suppliesMonth,
+    setSuppliesMonth,
+    suppliesDate,
+    setSuppliesDate,
+    suppliesAvailableYears,
+    resetSuppliesPeriodFilters,
+    suppliesPeriodLabel,
     // Métricas analíticas
     metrics,
     metricsPeriod,

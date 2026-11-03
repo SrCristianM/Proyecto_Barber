@@ -1,8 +1,9 @@
 import { executeQuery, executeTransaction, isDatabaseConnected } from "../config/db.js";
 import { mockStore } from "../config/mockStore.js";
+import { buildPeriodSqlFilter, matchesPeriodFilter } from "../utils/dateUtils.js";
 
 export class PurchasesRepository {
-  static async findAll({ supplier = "all", status = "all", startDate = "", endDate = "" } = {}) {
+  static async findAll({ supplier = "all", status = "all", startDate = "", endDate = "", period = "all", year = "", month = "", date = "" } = {}) {
     if (isDatabaseConnected()) {
       let sql = `
         SELECT c.id_compra, c.id_proveedor, c.id_usuario, c.fecha, c.total, c.estado,
@@ -25,15 +26,7 @@ export class PurchasesRepository {
         params.push(status);
       }
 
-      if (startDate) {
-        sql += ` AND c.fecha >= ?`;
-        params.push(startDate);
-      }
-
-      if (endDate) {
-        sql += ` AND c.fecha <= ?`;
-        params.push(endDate);
-      }
+      sql += buildPeriodSqlFilter("c.fecha", { period, year, month, date, startDate, endDate }, params);
 
       sql += ` ORDER BY c.fecha DESC`;
       const purchases = await executeQuery(sql, params);
@@ -77,9 +70,8 @@ export class PurchasesRepository {
       .filter((c) => {
         const matchesSupplier = supplier === "all" || String(c.id_proveedor) === String(supplier);
         const matchesStatus = status === "all" || c.estado === status;
-        const matchesStartDate = !startDate || c.fecha >= startDate;
-        const matchesEndDate = !endDate || c.fecha <= endDate;
-        return matchesSupplier && matchesStatus && matchesStartDate && matchesEndDate;
+        const matchesPeriod = matchesPeriodFilter(c.fecha, { period, year, month, date, startDate, endDate });
+        return matchesSupplier && matchesStatus && matchesPeriod;
       })
       .sort((a, b) => b.fecha.localeCompare(a.fecha));
   }
@@ -139,7 +131,7 @@ export class PurchasesRepository {
   }
 
   static async createWithDetails(purchaseData, detailsWithSubtotals, totalAmount) {
-    const now = new Date().toISOString().replace("T", " ").substring(0, 19);
+    const now = new Date().toLocaleString("en-CA", { timeZone: "America/Bogota", hour12: false }).replace(",", "");
 
     return await executeTransaction(async (conn) => {
       if (isDatabaseConnected() && conn) {

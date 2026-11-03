@@ -1,8 +1,10 @@
+import { useState, useEffect, useMemo } from "react";
 import { Building2, Eye, Power, Edit, Trash2, FileText } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 
 export default function SuppliersTable({
-  suppliers,
+  suppliers = [],
   totalCount,
   sortField,
   sortDir,
@@ -12,6 +14,21 @@ export default function SuppliersTable({
   onEdit,
   onDelete
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [suppliers.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((suppliers?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedSuppliers = useMemo(() => {
+    if (!suppliers) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return suppliers.slice(start, start + itemsPerPage);
+  }, [suppliers, validPage, itemsPerPage]);
   return (
     <>
       <div className="overflow-x-auto">
@@ -42,7 +59,7 @@ export default function SuppliersTable({
             </tr>
           </thead>
           <tbody>
-            {suppliers.map((supplier) => (
+            {paginatedSuppliers.map((supplier) => (
               <tr
                 key={supplier.id_proveedor}
                 id={`row-sup-${supplier.id_proveedor}`}
@@ -139,11 +156,15 @@ export default function SuppliersTable({
         </table>
       </div>
 
-      <div className="flex items-center justify-between mt-4 pt-4 border-t border-border text-xs text-muted-foreground">
-        <p>
-          Mostrando {suppliers.length} de {totalCount} proveedores
-        </p>
-      </div>
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={suppliers.length}
+        currentItemsCount={paginatedSuppliers.length}
+        itemsPerPage={itemsPerPage}
+        entityName="proveedores"
+      />
     </>
   );
 }

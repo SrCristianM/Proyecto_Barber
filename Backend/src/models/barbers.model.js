@@ -1,18 +1,21 @@
 import { executeQuery, executeTransaction, isDatabaseConnected } from "../config/db.js";
 import { mockStore } from "../config/mockStore.js";
 import { ROLES } from "../config/constants.js";
+import { getColombiaDateString } from "../utils/dateUtils.js";
 
 export class BarbersRepository {
   static async findAll({ search = "", status = "all", specialty = "" } = {}) {
     if (isDatabaseConnected()) {
+      const todayColombia = getColombiaDateString();
       let sql = `
         SELECT b.id_barbero, b.id_usuario, b.especialidad, b.imagen_url, b.estado,
-               u.nombre, u.apellido, u.documento, u.correo, u.telefono
+               u.nombre, u.apellido, u.documento, u.correo, u.telefono,
+               (SELECT COUNT(*) FROM cita c WHERE c.id_barbero = b.id_barbero AND DATE(c.fecha) = ? AND c.estado NOT IN ('Cancelada', 'Cancelada por Cliente')) AS citas_hoy
         FROM barbero b
         JOIN usuario u ON b.id_usuario = u.id_usuario
         WHERE 1=1
       `;
-      const params = [];
+      const params = [todayColombia];
 
       if (search) {
         sql += ` AND (LOWER(CONCAT(u.nombre, ' ', u.apellido)) LIKE ? OR LOWER(u.correo) LIKE ? OR u.telefono LIKE ? OR (u.documento IS NOT NULL AND u.documento LIKE ?))`;
@@ -31,7 +34,21 @@ export class BarbersRepository {
       }
 
       sql += ` ORDER BY u.nombre ASC`;
-      return await executeQuery(sql, params);
+      const rows = await executeQuery(sql, params);
+      return (rows || []).map((row) => {
+        const citasHoy = Number(row.citas_hoy || 0);
+        const turnosTotales = 20;
+        const cuposLibresHoy = Math.max(0, turnosTotales - citasHoy);
+        const ocupacionPct = Math.min(100, Math.round((citasHoy / turnosTotales) * 100));
+        return {
+          ...row,
+          citas_hoy: citasHoy,
+          turnos_hoy: turnosTotales,
+          cupos_libres_hoy: cuposLibresHoy,
+          ocupacion_pct: ocupacionPct,
+          ocupacion_texto: `${citasHoy}/${turnosTotales} turnos`
+        };
+      });
     }
 
     return mockStore.barberos
@@ -53,7 +70,12 @@ export class BarbersRepository {
           calificacion: Number(b.calificacion ?? b.rating ?? 0),
           rating: Number(b.rating ?? b.calificacion ?? 0),
           total_calificaciones: Number(b.total_calificaciones ?? b.reviewsCount ?? 0),
-          reviewsCount: Number(b.reviewsCount ?? b.total_calificaciones ?? 0)
+          reviewsCount: Number(b.reviewsCount ?? b.total_calificaciones ?? 0),
+          citas_hoy: (mockStore.citas || []).filter((c) => Number(c.id_barbero) === Number(b.id_barbero) && (c.fecha || "").substring(0, 10) === getColombiaDateString() && !["Cancelada", "Cancelada por Cliente"].includes(c.estado)).length,
+          turnos_hoy: 20,
+          get cupos_libres_hoy() { return Math.max(0, this.turnos_hoy - this.citas_hoy); },
+          get ocupacion_pct() { return Math.min(100, Math.round((this.citas_hoy / this.turnos_hoy) * 100)); },
+          get ocupacion_texto() { return `${this.citas_hoy}/${this.turnos_hoy} turnos`; }
         };
       })
       .filter((b) => {
@@ -258,6 +280,15 @@ export class BarbersRepository {
     mockStore.saveToFile();
 
     return newStatus;
+  }
+
+  static async hasSchedules(id) {
+    const barberId = Number(id);
+    if (isDatabaseConnected()) {
+      const rows = await executeQuery("SELECT COUNT(*) as count FROM horario WHERE id_barbero = ?", [barberId]);
+      return Number(rows?.[0]?.count || 0) > 0;
+    }
+    return mockStore.horarios.some((h) => Number(h.id_barbero) === barberId);
   }
 
   static async delete(id) {

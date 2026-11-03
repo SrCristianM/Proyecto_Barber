@@ -1,3 +1,4 @@
+import { useState, useEffect, useMemo } from "react";
 import { motion } from "motion/react";
 import {
   User,
@@ -9,6 +10,7 @@ import {
   Flame,
   Trash2,
 } from "lucide-react";
+import TablePagination from "../../shared/components/TablePagination";
 
 // Helpers para parsear cantidades y notas
 function parseRequestedQty(notas) {
@@ -31,11 +33,27 @@ function parseBarberCustomNote(notas) {
 }
 
 export default function StationSuppliesTableView({
-  stations,
+  stations = [],
   onApproveRestock,
   onRemoveItem,
   isSubmitting = false
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [stations.length]);
+
+  const totalPages = Math.max(1, Math.ceil((stations?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedStations = useMemo(() => {
+    if (!stations) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return stations.slice(start, start + itemsPerPage);
+  }, [stations, validPage, itemsPerPage]);
+
   if (!stations || stations.length === 0) {
     return (
       <div className="p-12 text-center rounded-2xl border border-dashed border-border/40 bg-card/30">
@@ -66,7 +84,7 @@ export default function StationSuppliesTableView({
           </thead>
 
           <tbody className="divide-y divide-border/40">
-            {stations.map((item) => {
+            {paginatedStations.map((item) => {
               const id = item.id_estacion_insumo || item.id_estacion_item;
               const days =
                 item.dias_en_estacion !== undefined
@@ -266,6 +284,18 @@ export default function StationSuppliesTableView({
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="p-3 sm:p-4 bg-card/60 border-t border-border/40">
+        <TablePagination
+          currentPage={validPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={stations.length}
+          currentItemsCount={paginatedStations.length}
+          itemsPerPage={itemsPerPage}
+          entityName="insumos en puestos"
+        />
       </div>
     </div>
   );

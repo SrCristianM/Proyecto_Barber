@@ -74,25 +74,50 @@ export default function BarberCard({
             </div>
           </div>
 
-          {/* Ocupación de Agenda Hoy */}
-          <div className="bg-secondary/40 rounded-xl p-2.5 mb-2 border border-border/50">
-            <div className="flex items-center justify-between text-[11px] mb-1">
-              <span className="text-muted-foreground font-medium">Ocupación Hoy:</span>
-              <span className="font-bold text-foreground">
-                {barber.id_barbero === 1 ? "85% (6/7 turnos)" : barber.id_barbero === 2 ? "60% (4/7 turnos)" : "30% (2/7 turnos)"}
-              </span>
-            </div>
-            <div className="w-full h-1.5 bg-secondary rounded-full overflow-hidden border border-border/40">
-              <div
-                className={`h-full rounded-full ${barber.id_barbero === 1
-                    ? "w-[85%] loyalty-progress-gold"
-                    : barber.id_barbero === 2
-                      ? "w-[60%] loyalty-progress-silver"
-                      : "w-[30%] loyalty-progress-new"
-                  }`}
-              />
-            </div>
-          </div>
+          {/* Recuadro Profesional de Ocupación de Agenda Hoy */}
+          {(() => {
+            const citasHoy = Number(barber.citas_hoy ?? 0);
+            const turnosTotales = Number(barber.turnos_hoy ?? 20);
+            const occPct = barber.ocupacion_pct !== undefined 
+              ? Number(barber.ocupacion_pct) 
+              : Math.min(100, Math.round((citasHoy / (turnosTotales || 20)) * 100));
+            const occText = barber.ocupacion_texto || (citasHoy === 0 ? "Agenda libre" : `${citasHoy}/${turnosTotales} turnos`);
+
+            return (
+              <div className="bg-card/75 rounded-xl p-2.5 mb-2 border border-border/70 hover:border-primary/40 transition-colors shadow-xs">
+                <div className="flex items-center justify-between text-[11px] mb-1.5">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${
+                      occPct >= 80 
+                        ? "bg-amber-500 shadow-[0_0_8px_#f59e0b]" 
+                        : occPct > 0 
+                        ? "bg-emerald-500 shadow-[0_0_8px_#10b981]" 
+                        : "bg-muted-foreground/40"
+                    }`} />
+                    <span className="text-muted-foreground font-medium">Ocupación Hoy:</span>
+                    <span className={`font-mono font-black ${occPct >= 80 ? "text-amber-500" : occPct > 0 ? "text-foreground" : "text-muted-foreground"}`}>
+                      {occPct}%
+                    </span>
+                  </div>
+                  <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-secondary/80 text-muted-foreground border border-border/40">
+                    {occText}
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-secondary rounded-full overflow-hidden border border-border/40">
+                  <div
+                    style={{ width: `${Math.max(occPct, occPct > 0 ? 6 : 0)}%` }}
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      occPct >= 80
+                        ? "bg-gradient-to-r from-amber-500 to-[#DFB755] shadow-[0_0_8px_rgba(223,183,85,0.4)]"
+                        : occPct > 0
+                        ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_8px_rgba(16,185,129,0.3)]"
+                        : "bg-transparent"
+                    }`}
+                  />
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         <div className="flex gap-2 pt-2">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Mail, ShieldCheck } from "lucide-react";
 import Modal from "../../shared/components/Modal";
 import FormFieldError from "../../shared/components/FormFieldError";
 import SearchableSelect from "../../shared/components/SearchableSelect";
@@ -6,9 +7,17 @@ import { availableRoles } from "../hooks/useUsers";
 import { validateUserForm } from "../validations/userValidation";
 import { DOCUMENT_TYPES } from "../../../../shared/constants/documentTypes";
 
-export default function UserFormModal({ mode, formData, setFormData, onSubmit, onClose }) {
+export default function UserFormModal({ mode, formData, setFormData, onSubmit, onClose, roles = [] }) {
   const isCreate = mode === "create";
   const [errors, setErrors] = useState({});
+
+  const roleList = Array.isArray(roles) && roles.length > 0 ? roles : availableRoles;
+  const roleOptions = roleList
+    .filter((r) => r.estado === 1 || r.estado === undefined)
+    .map((role) => ({
+      value: role.id_rol,
+      label: role.nombre_rol
+    }));
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -169,7 +178,7 @@ export default function UserFormModal({ mode, formData, setFormData, onSubmit, o
             <SearchableSelect
               label="Rol en el Sistema"
               required
-              options={availableRoles.map((role) => ({ value: role.id_rol, label: role.nombre_rol }))}
+              options={roleOptions}
               value={formData.id_rol}
               onChange={(val) => handleChange("id_rol", Number(val))}
               placeholder="Seleccionar rol de usuario..."
@@ -178,24 +187,36 @@ export default function UserFormModal({ mode, formData, setFormData, onSubmit, o
           </div>
         </div>
 
-        {isCreate && (
+        {isCreate ? (
+          <div className="p-3.5 bg-primary/10 border border-primary/20 rounded-2xl flex items-start gap-3">
+            <div className="w-8 h-8 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
+              <Mail className="h-4 w-4" />
+            </div>
+            <div className="text-xs">
+              <p className="font-semibold text-foreground text-sm">Flujo de Invitación por Correo Electrónico</p>
+              <p className="text-muted-foreground mt-0.5 leading-relaxed">
+                Por privacidad y seguridad, no es necesario asignar una contraseña manual. Al guardar, el sistema enviará automáticamente una invitación por correo con un enlace seguro para que el usuario configure su propia contraseña y active su cuenta.
+              </p>
+            </div>
+          </div>
+        ) : (
           <div>
             <label className="block text-sm font-medium text-foreground mb-1.5">
-              Contraseña <span className="text-destructive">*</span>
+              Nueva Contraseña (Opcional)
             </label>
             <input
               type="password"
               name="contrasena"
               id="contrasena"
               maxLength={255}
-              value={formData.contrasena}
+              value={formData.contrasena || ""}
               onChange={(e) => handleChange("contrasena", e.target.value)}
               className={`w-full px-3.5 py-2.5 bg-input-background border rounded-xl focus:outline-none text-foreground text-sm transition-all ${
                 errors.contrasena
                   ? "border-destructive focus:ring-2 focus:ring-destructive/30"
                   : "border-input focus:ring-2 focus:ring-primary"
               }`}
-              placeholder="Mínimo 8 car., Mayúscula, Número"
+              placeholder="Dejar en blanco para mantener la contraseña actual"
             />
             <FormFieldError error={errors.contrasena} />
           </div>
@@ -218,9 +239,16 @@ export default function UserFormModal({ mode, formData, setFormData, onSubmit, o
         <div className="flex gap-3 pt-3 border-t border-border">
           <button
             type="submit"
-            className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition-opacity font-semibold text-sm shadow-xs cursor-pointer"
+            className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition-opacity font-semibold text-sm shadow-xs cursor-pointer flex items-center justify-center gap-2"
           >
-            {isCreate ? "Crear Usuario" : "Guardar Cambios"}
+            {isCreate ? (
+              <>
+                <Mail className="h-4 w-4" />
+                Crear y Enviar Invitación
+              </>
+            ) : (
+              "Guardar Cambios"
+            )}
           </button>
           <button
             type="button"

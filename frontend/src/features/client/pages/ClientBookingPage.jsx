@@ -92,6 +92,7 @@ export default function ClientBookingPage() {
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTimeSlot, setSelectedTimeSlot] = useState("");
   const [bookingNotes, setBookingNotes] = useState("");
+  const [autorizaWhatsApp, setAutorizaWhatsApp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successAppointmentData, setSuccessAppointmentData] = useState(null);
 
@@ -122,17 +123,28 @@ export default function ClientBookingPage() {
     }
   }, [searchParams, services]);
 
-  // Preseleccionar barbero disponible (respetando si viene especificado en la URL)
+  // Filtrar barberos activos que SI tengan horarios registrados y asignados (Requisito 8)
+  const availableBarbersWithSchedules = useMemo(() => {
+    return (barbers || []).filter((b) => {
+      if (b.estado !== 1) return false;
+      const sched = getBarberWorkingDays(b.id_barbero);
+      return Boolean(sched && sched.hasSchedules && sched.days && sched.days.length > 0);
+    });
+  }, [barbers, schedules]);
+
+  // Preseleccionar barbero disponible con horarios reales
   useEffect(() => {
     const bId = searchParams.get("barbero") || searchParams.get("barberoId");
-    if (bId && barbers.some((b) => b.id_barbero === Number(bId))) {
+    if (bId && availableBarbersWithSchedules.some((b) => b.id_barbero === Number(bId))) {
       setSelectedBarberId(Number(bId));
-    } else if (barbers.length > 0) {
-      if (!selectedBarberId || !barbers.some((b) => b.id_barbero === Number(selectedBarberId))) {
-        setSelectedBarberId(barbers[0].id_barbero);
+    } else if (availableBarbersWithSchedules.length > 0) {
+      if (!selectedBarberId || !availableBarbersWithSchedules.some((b) => b.id_barbero === Number(selectedBarberId))) {
+        setSelectedBarberId(availableBarbersWithSchedules[0].id_barbero);
       }
+    } else {
+      setSelectedBarberId("");
     }
-  }, [searchParams, barbers, selectedBarberId]);
+  }, [searchParams, availableBarbersWithSchedules, selectedBarberId]);
 
   // Inicializar o ajustar fecha seleccionada según los días que realmente labora el barbero
   const todayStr = getLocalDateString();
@@ -307,7 +319,8 @@ export default function ClientBookingPage() {
       fecha: selectedDate,
       hora: selectedTimeSlot,
       precio: totalPrice,
-      notas: bookingNotes
+      notas: bookingNotes,
+      autoriza_whatsapp: autorizaWhatsApp ? 1 : 0
     });
 
     if (!result.success) {
@@ -649,14 +662,23 @@ export default function ClientBookingPage() {
             </div>
 
             {/* Tarjetas de barberos con diseño premium y detección de especialidad */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {barbers
-                .filter(
-                  (b) =>
-                    (b.nombre || "").toLowerCase().includes(barberSearch.toLowerCase()) ||
-                    ((b.apellido || "") && `${b.nombre} ${b.apellido}`.toLowerCase().includes(barberSearch.toLowerCase())) ||
-                    (b.especialidad || "").toLowerCase().includes(barberSearch.toLowerCase())
-                )
+            {availableBarbersWithSchedules.length === 0 ? (
+              <div className="text-center py-12 px-4 rounded-3xl border border-dashed border-border bg-card/50">
+                <AlertCircle className="w-10 h-10 text-amber-500 mx-auto mb-3" />
+                <h3 className="text-base font-bold text-foreground">Sin profesionales disponibles para agendamiento</h3>
+                <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                  En este momento no hay barberos con turnos u horarios de atención asignados. Por favor intenta más tarde o comunícate con recepción.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {availableBarbersWithSchedules
+                  .filter(
+                    (b) =>
+                      (b.nombre || "").toLowerCase().includes(barberSearch.toLowerCase()) ||
+                      ((b.apellido || "") && `${b.nombre} ${b.apellido}`.toLowerCase().includes(barberSearch.toLowerCase())) ||
+                      (b.especialidad || "").toLowerCase().includes(barberSearch.toLowerCase())
+                  )
                 .map((b) => {
                   const isSelected = Number(selectedBarberId) === b.id_barbero;
                   const isMatch = isBarberSpecialist(b);
@@ -743,7 +765,8 @@ export default function ClientBookingPage() {
                     </motion.div>
                   );
                 })}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1039,6 +1062,25 @@ export default function ClientBookingPage() {
                   onChange={(e) => setBookingNotes(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-input-background border border-input text-foreground text-xs focus:ring-2 focus:ring-[#DFB755]"
                 />
+              </div>
+
+              {/* Autorización WhatsApp */}
+              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="booking_autoriza_whatsapp"
+                  checked={autorizaWhatsApp}
+                  onChange={(e) => setAutorizaWhatsApp(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-border text-[#DFB755] focus:ring-[#DFB755] cursor-pointer"
+                />
+                <label htmlFor="booking_autoriza_whatsapp" className="text-xs text-foreground cursor-pointer select-none space-y-0.5">
+                  <span className="font-bold flex items-center gap-1.5 text-foreground">
+                    🔔 Recibir recordatorios interactivos por WhatsApp
+                  </span>
+                  <span className="text-muted-foreground block text-[11px]">
+                    Autorizo a Tu Turno Barber a enviarme recordatorios de mi cita con 3 opciones automáticas: Confirmar asistencia, Cancelar o Reagendar en 1 clic.
+                  </span>
+                </label>
               </div>
 
               {/* Total final */}

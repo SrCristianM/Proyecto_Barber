@@ -100,7 +100,7 @@ export function validateAppointmentForm(
     const conflict = appointments.find((a) => {
       if (Number(a.id_barbero) !== Number(formData.id_barbero)) return false;
       if (a.fecha !== formData.fecha) return false;
-      if (a.estado === "Cancelada") return false;
+      if (["Cancelada", "Cancelada por Cliente"].includes(a.estado)) return false;
       if (selectedAppointmentId && Number(a.id_cita) === Number(selectedAppointmentId)) return false;
       const aptTime = a.hora ? a.hora.substring(0, 5) : "";
       return aptTime === requestedTime;

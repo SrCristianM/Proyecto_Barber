@@ -121,9 +121,9 @@ export const swaggerDocument = {
     },
     "/barbers": {
       get: {
-        summary: "Lista todos los barberos",
+        summary: "Lista todos los barberos incluyendo cupos diarios reales (turnos_hoy = 20, citas_hoy, cupos_libres_hoy)",
         tags: ["Barberos"],
-        responses: { 200: { description: "Lista de barberos" } }
+        responses: { 200: { description: "Lista de barberos con ocupación diaria real sobre 20 cupos" } }
       }
     },
     "/clients": {
@@ -199,6 +199,14 @@ export const swaggerDocument = {
         summary: "Registra venta y descuenta stock atómicamente",
         tags: ["Ventas"],
         responses: { 201: { description: "Venta registrada" }, 409: { description: "Stock insuficiente" } }
+      }
+    },
+    "/public/landing": {
+      get: {
+        summary: "Obtiene catálogo público sincronizado para la Landing Page sin exponer PII (incluye citas_hoy, turnos_hoy = 20 y cupos_libres_hoy por barbero)",
+        tags: ["Público"],
+        security: [],
+        responses: { 200: { description: "Catálogo público activo sincronizado con cupos libres reales por barbero" } }
       }
     },
     "/dashboard/admin": {

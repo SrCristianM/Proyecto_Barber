@@ -1,8 +1,10 @@
+import { useState, useEffect, useMemo } from "react";
 import { Eye, Power, Edit, Trash2 } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 
 export default function SchedulesTable({
-  schedules,
+  schedules = [],
   totalCount,
   sortField,
   sortDir,
@@ -16,6 +18,21 @@ export default function SchedulesTable({
   canToggle = true,
   canDelete = true
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [schedules.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((schedules?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedSchedules = useMemo(() => {
+    if (!schedules) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return schedules.slice(start, start + itemsPerPage);
+  }, [schedules, validPage, itemsPerPage]);
   return (
     <>
       <div className="overflow-x-auto">
@@ -40,21 +57,21 @@ export default function SchedulesTable({
             </tr>
           </thead>
           <tbody>
-            {schedules.length === 0 ? (
+            {paginatedSchedules.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-xs sm:text-sm text-muted-foreground">
                   No se encontraron horarios
                 </td>
               </tr>
             ) : (
-              schedules.map((schedule) => (
+              paginatedSchedules.map((schedule) => (
                 <tr key={schedule.id_horario} className="table-row-accent border-b border-border hover:bg-accent/40 transition-colors">
                   <td className="py-2.5 px-2 md:px-3 lg:px-4 sm:py-3.5">
                     <span className="font-semibold text-foreground text-xs sm:text-sm">{getBarberName(schedule.id_barbero)}</span>
                   </td>
                   <td className="py-2.5 px-2 md:px-3 lg:px-4 sm:py-3.5">
                     <div className="flex flex-wrap gap-1">
-                      {(schedule.dias_semana || []).map((dia) => (
+                      {(Array.isArray(schedule.dias_semana) && schedule.dias_semana.length > 0 ? schedule.dias_semana : (schedule.dia_semana ? [schedule.dia_semana] : [])).map((dia) => (
                         <span
                           key={dia}
                           className="inline-block px-1.5 py-0.5 text-[10px] sm:text-xs bg-primary/10 text-primary rounded-md sm:rounded-lg font-semibold border border-primary/20"
@@ -136,16 +153,15 @@ export default function SchedulesTable({
         </table>
       </div>
 
-      <div className="flex items-center justify-between mt-4 pt-4 border-t border-border text-sm">
-        <p className="text-muted-foreground">
-          Mostrando {schedules.length} de {totalCount} horarios
-        </p>
-        <div className="flex items-center gap-1">
-          <button className="px-3 py-1.5 border border-border rounded-lg hover:bg-accent text-foreground text-xs transition-colors">Anterior</button>
-          <button className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs">1</button>
-          <button className="px-3 py-1.5 border border-border rounded-lg hover:bg-accent text-foreground text-xs transition-colors">Siguiente</button>
-        </div>
-      </div>
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={schedules.length}
+        currentItemsCount={paginatedSchedules.length}
+        itemsPerPage={itemsPerPage}
+        entityName="horarios"
+      />
     </>
   );
 }

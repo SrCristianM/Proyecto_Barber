@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Plus, Edit, Power, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import Modal from "../../shared/components/Modal";
@@ -8,6 +8,7 @@ import SearchableSelect from "../../shared/components/SearchableSelect";
 import StatusFilterPills from "../../shared/components/StatusFilterPills";
 import TiltCard from "../../shared/components/TiltCard";
 import ViewModeToggle from "../../shared/components/ViewModeToggle";
+import TablePagination from "../../shared/components/TablePagination";
 import { useServiceCategories } from "../hooks/useServiceCategories";
 
 export default function ServiceCategoriesView() {
@@ -42,6 +43,22 @@ export default function ServiceCategoriesView() {
     openDeleteModal
   } = useServiceCategories();
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filteredCategories.length, statusFilter, searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil((filteredCategories.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedCategories = useMemo(() => {
+    if (!filteredCategories) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return filteredCategories.slice(start, start + itemsPerPage);
+  }, [filteredCategories, validPage, itemsPerPage]);
+
   const onHandleCreate = () => { handleCreate(); toast.success("Categoría creada correctamente"); };
   const onHandleEdit = () => { handleEdit(); toast.success("Categoría actualizada correctamente"); };
   const onToggleStatus = () => {
@@ -60,7 +77,7 @@ export default function ServiceCategoriesView() {
   return (
     <div className="space-y-4">
       {/* Toolbar */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 flex-wrap flex-1">
           <SearchBar
             value={searchTerm}
@@ -79,11 +96,11 @@ export default function ServiceCategoriesView() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between sm:justify-end gap-2">
           <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
           <button
             onClick={() => { resetForm(); setShowCreateModal(true); }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition-opacity text-sm font-medium shadow-xs cursor-pointer"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl hover:opacity-90 transition-opacity text-sm font-medium shadow-xs cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             {categories.length === 0 ? "Crear primera categoría" : "Nueva Categoría"}
@@ -109,7 +126,7 @@ export default function ServiceCategoriesView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {filteredCategories.map((cat) => {
+              {paginatedCategories.map((cat) => {
                 const isActive = cat.estado === 1;
                 return (
                   <tr key={cat.id_categoria_servicio} className="hover:bg-accent/40 transition-colors">
@@ -176,7 +193,7 @@ export default function ServiceCategoriesView() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredCategories.map((cat) => {
+          {paginatedCategories.map((cat) => {
             const isActive = cat.estado === 1;
             return (
               <TiltCard key={cat.id_categoria_servicio} maxTilt={6} scale={1.015}>
@@ -235,6 +252,18 @@ export default function ServiceCategoriesView() {
             );
           })}
         </div>
+      )}
+
+      {filteredCategories.length > 0 && (
+        <TablePagination
+          currentPage={validPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+          totalItems={filteredCategories.length}
+          currentItemsCount={paginatedCategories.length}
+          itemsPerPage={itemsPerPage}
+          entityName="categorías de servicio"
+        />
       )}
 
       {/* Modal Crear */}

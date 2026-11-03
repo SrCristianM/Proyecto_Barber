@@ -92,7 +92,9 @@ async function runStrictRbacTests() {
   console.log("=== TEST DE RBAC ESTRICTO FINALIZADO CON ÉXITO ===");
 }
 
-runStrictRbacTests().catch((err) => {
-  console.error("Error ejecutando pruebas:", err);
-  process.exit(1);
-});
+runStrictRbacTests()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error("Error ejecutando pruebas:", err);
+    process.exit(1);
+  });

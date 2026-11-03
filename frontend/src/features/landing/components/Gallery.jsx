@@ -1,243 +1,353 @@
-import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import { X, ZoomIn, ChevronLeft, ChevronRight, Filter } from "lucide-react";
-import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { useState, useRef, useEffect } from "react";
+import { X, ArrowUpRight } from "lucide-react";
+import {
+  motion,
+  AnimatePresence,
+  useScroll,
+  useTransform,
+  useSpring,
+  useMotionValueEvent,
+  useReducedMotion
+} from "motion/react";
+import { useSmartBookingNavigate } from "../services/landingPublicService.js";
 
-const GALLERY_CATEGORIES = [
-  { id: "all", label: "TODOS" },
-  { id: "fade", label: "FADES & DEGRADADOS" },
-  { id: "classic", label: "CLÁSICOS & TIJERA" },
-  { id: "beard", label: "DISEÑO DE BARBA" },
-];
-
-const GALLERY_IMAGES = [
+const LOOKBOOK_PLATES = [
   {
-    id: 1,
-    category: "fade",
-    src: "https://images.unsplash.com/photo-1593702275687-f8b402bf1fb5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1000",
-    title: "High Skin Fade con Textura",
-    barber: "Carlos Mendoza",
-    tag: "Tendencia",
+    id: "look-01",
+    code: "LK — 01",
+    title: "High Skin Fade & Textura",
+    category: "Corte Contemporáneo",
+    src: "https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=1000&q=85",
+    notes: "Transición limpia desde navaja cero con desconexión texturizada en coronilla."
   },
   {
-    id: 2,
-    category: "classic",
-    src: "https://images.unsplash.com/photo-1647140655214-e4a2d914971f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1000",
-    title: "Corte Ejecutivo Clásico a Tijera",
-    barber: "Mateo Gómez",
-    tag: "Elegante",
+    id: "look-02",
+    code: "LK — 02",
+    title: "Esculpido Imperial de Barba",
+    category: "Visagismo Facial",
+    src: "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1000&q=85",
+    notes: "Alineación mandibular progresiva con hidratación profunda en frío."
   },
   {
-    id: 3,
-    category: "beard",
-    src: "https://images.unsplash.com/photo-1621605815971-fbc98d665033?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1000",
-    title: "Perfilado de Barba & Pompadour",
-    barber: "David Silva",
-    tag: "Ritual Completo",
+    id: "look-03",
+    code: "LK — 03",
+    title: "Crop Texturizado & Contorno",
+    category: "Vanguardia",
+    src: "https://images.unsplash.com/photo-1622286342621-4bd786c2447c?auto=format&fit=crop&w=1000&q=85",
+    notes: "Flequillo estructurado con acabado mate sin brillo residual."
   },
   {
-    id: 4,
-    category: "fade",
-    src: "https://images.unsplash.com/photo-1672642150228-3fcd5826ec26?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1000",
-    title: "Mid Taper Fade con Flequillo Texturizado",
-    barber: "Carlos Mendoza",
-    tag: "Urbano",
+    id: "look-04",
+    code: "LK — 04",
+    title: "Ritual de Navaja al Vapor",
+    category: "Afeitado Tradicional",
+    src: "https://images.unsplash.com/photo-1605497788044-5a32c7078486?auto=format&fit=crop&w=1000&q=85",
+    notes: "Doble toalla caliente con aceites esenciales de cedro y perfilado quirúrgico."
   },
   {
-    id: 5,
-    category: "classic",
-    src: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1000",
-    title: "Precisión Milimétrica en Corte",
-    barber: "Mateo Gómez",
-    tag: "Maestría",
+    id: "look-05",
+    code: "LK — 05",
+    title: "Sastrería Clásica a Tijera",
+    category: "Ejecutivo",
+    src: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1000&q=85",
+    notes: "Caída natural trabajada exclusivamente a peine y tijera de filo dulce."
   },
   {
-    id: 6,
-    category: "beard",
-    src: "https://images.unsplash.com/photo-1622286342621-4bd786c2447c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1000",
-    title: "Afeitado Tradicional & Toalla Caliente",
-    barber: "David Silva",
-    tag: "Experiencia VIP",
-  },
+    id: "look-06",
+    code: "LK — 06",
+    title: "Estación Privada Tu Turno",
+    category: "Atmósfera",
+    src: "https://images.unsplash.com/photo-1512690459411-b9245aed614b?auto=format&fit=crop&w=1000&q=85",
+    notes: "Iluminación cálida calibrada y sillería clásica de cuero para máximo confort."
+  }
 ];
 
 export default function Gallery() {
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [selectedIdx, setSelectedIdx] = useState(null);
+  const [selectedLook, setSelectedLook] = useState(null);
+  const [focusedIdx, setFocusedIdx] = useState(0);
+  const stageRef = useRef(null);
+  const shouldReduceMotion = useReducedMotion();
+  const { goToBooking } = useSmartBookingNavigate();
 
-  const filteredImages =
-    activeCategory === "all"
-      ? GALLERY_IMAGES
-      : GALLERY_IMAGES.filter((img) => img.category === activeCategory);
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ["start start", "end end"]
+  });
 
-  const handlePrev = (e) => {
-    e.stopPropagation();
-    if (selectedIdx === null) return;
-    setSelectedIdx((prev) => (prev > 0 ? prev - 1 : filteredImages.length - 1));
-  };
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 150,
+    damping: 30,
+    restDelta: 0.001
+  });
 
-  const handleNext = (e) => {
-    e.stopPropagation();
-    if (selectedIdx === null) return;
-    setSelectedIdx((prev) => (prev < filteredImages.length - 1 ? prev + 1 : 0));
-  };
+  // Horizontal reel travel across the 6 plates
+  const trackX = useTransform(smoothProgress, [0, 1], ["4%", "-58%"]);
+  const progressBarScaleX = useTransform(scrollYProgress, [0, 1], [0.16, 1]);
 
-  const currentImage = selectedIdx !== null ? filteredImages[selectedIdx] : null;
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    const clamped = Math.max(0, Math.min(0.999, latest));
+    const idx = Math.floor(clamped * LOOKBOOK_PLATES.length);
+    setFocusedIdx((prev) => (prev === idx ? prev : idx));
+  });
+
+  useEffect(() => {
+    if (!selectedLook) return;
+    const handleKey = (e) => {
+      if (e.key === "Escape") setSelectedLook(null);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [selectedLook]);
+
+  const activePlate = LOOKBOOK_PLATES[focusedIdx] || LOOKBOOK_PLATES[0];
 
   return (
-    <section id="galeria" className="py-24 bg-[#0A0A0A] relative overflow-hidden">
-      {/* Background Glow */}
-      <div className="ambient-glow-gold w-[450px] h-[450px] top-1/4 -right-20 opacity-20" />
-
-      <div className="max-w-7xl mx-auto px-6 relative z-10">
-
-        {/* Header & Filter Controls */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-          <div>
-            <div className="flex items-center gap-3 mb-3">
-              <div className="w-8 h-[2px] bg-[#C9A24A]" />
-              <span className="text-[#C9A24A] text-xs font-bold tracking-[0.25em] uppercase">
-                PORTFOLIO & RESULTADOS
-              </span>
-            </div>
-            <h2 className="text-white text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Estilos que <span className="text-gold-gradient">hablan por sí solos</span>
-            </h2>
+    <section id="galeria" className="relative bg-[#09090B]">
+      {/* Mobile / Reduced-Motion Clean Layout */}
+      <div className={`${shouldReduceMotion ? "block" : "lg:hidden"} py-24 px-5 sm:px-8 max-w-7xl mx-auto`}>
+        <div className="pb-10 hairline-b mb-10">
+          <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-3">
+            03 / Portafolio Visual
           </div>
-
-          {/* Filter Pills */}
-          <div className="flex flex-wrap gap-2 p-1.5 bg-[#141414] rounded-xl border border-white/5">
-            {GALLERY_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  setActiveCategory(cat.id);
-                  setSelectedIdx(null);
-                }}
-                className={`relative px-4 py-2 text-xs font-bold tracking-wider rounded-lg transition-all duration-300 ${activeCategory === cat.id
-                  ? "text-[#0D0D0D] font-extrabold shadow-md"
-                  : "text-[#8E8E93] hover:text-white hover:bg-white/5"
-                  }`}
-              >
-                {activeCategory === cat.id && (
-                  <motion.div
-                    layoutId="gallery-category-pill"
-                    className="absolute inset-0 bg-[#C9A24A] rounded-lg"
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">{cat.label}</span>
-              </button>
-            ))}
-          </div>
+          <h2 className="font-editorial-serif text-4xl sm:text-5xl font-semibold text-[#F5F2EB] leading-[1.02]">
+            Archivo de <span className="italic font-medium text-[#DFBC6A]">autor.</span>
+          </h2>
         </div>
 
-        {/* Gallery Grid */}
-        <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <AnimatePresence mode="popLayout">
-            {filteredImages.map((img, i) => (
-              <motion.div
-                key={img.id}
-                layout
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.92 }}
-                transition={{ duration: 0.4 }}
-                whileHover={{ y: -6 }}
-                onClick={() => setSelectedIdx(i)}
-                className="relative overflow-hidden group h-80 rounded-2xl cursor-pointer border border-white/10 hover:border-[#C9A24A]/70 transition-all duration-300 shadow-[0_10px_30px_rgba(0,0,0,0.6)] hover:shadow-[0_20px_40px_rgba(201,162,74,0.2)] bg-[#141414]"
-              >
-                <ImageWithFallback
-                  src={img.src}
-                  alt={img.title}
-                  className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700 ease-out"
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          {LOOKBOOK_PLATES.map((look) => (
+            <button
+              key={look.id}
+              type="button"
+              onClick={() => setSelectedLook(look)}
+              className="group block w-full text-left cursor-pointer"
+            >
+              <div className="relative aspect-[4/4.4] rounded-2xl overflow-hidden border border-[#F5F2EB]/12 bg-[#121215]">
+                <img
+                  src={look.src}
+                  alt={look.title}
+                  loading="lazy"
+                  className="w-full h-full object-cover"
                 />
-
-                {/* Always-visible top tag */}
-                <div className="absolute top-4 left-4 px-2.5 py-1 rounded-md bg-black/60 backdrop-blur-md border border-white/10 text-[#C9A24A] text-[0.65rem] font-bold tracking-wider uppercase z-10">
-                  {img.tag}
-                </div>
-
-                {/* Hover Details Card */}
-                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-6 bg-gradient-to-t from-black/95 via-black/50 to-transparent">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[#C9A24A] text-[0.7rem] font-extrabold tracking-[0.16em] uppercase flex items-center gap-1.5">
-                      <ZoomIn className="w-4 h-4" /> VER DETALLES
-                    </span>
-                    <span className="text-[0.7rem] text-[#8E8E93]">Por {img.barber}</span>
+                <div className="absolute inset-0 bg-gradient-to-t from-[#09090B]/90 via-transparent to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4">
+                  <div className="font-editorial-mono text-[0.62rem] uppercase tracking-[0.18em] text-[#C9A24A]">
+                    {look.code} · {look.category}
                   </div>
-                  <h3 className="text-white text-sm font-bold leading-snug">{img.title}</h3>
+                  <div className="font-editorial-serif text-2xl font-semibold text-[#F5F2EB] mt-0.5">
+                    {look.title}
+                  </div>
                 </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Lightbox Modal with Navigation Controls */}
+      {/* Desktop Pinned Horizontal Focus Stage (>= lg) */}
+      {!shouldReduceMotion && (
+        <div ref={stageRef} className="hidden lg:block relative h-[270vh]">
+          <div className="sticky top-0 h-screen w-full overflow-hidden flex flex-col justify-between py-20">
+            {/* Top Bar inside Sticky Stage */}
+            <div className="max-w-7xl w-full mx-auto px-8 flex items-end justify-between gap-8 pb-6 hairline-b">
+              <div>
+                <div className="font-editorial-mono text-xs uppercase tracking-[0.22em] text-[#C9A24A] mb-2">
+                  03 / Portafolio Visual · Recorrido Focal
+                </div>
+                <h2 className="font-editorial-serif text-4xl xl:text-5xl font-semibold text-[#F5F2EB] leading-none">
+                  Archivo de <span className="italic font-medium text-[#DFBC6A]">autor.</span>
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-6">
+                <div className="text-right">
+                  <div className="font-editorial-mono text-[0.64rem] uppercase tracking-[0.2em] text-[#A19B90]">
+                    Enfoque activo
+                  </div>
+                  <div className="font-editorial-mono text-sm text-[#DFBC6A] font-semibold mt-0.5">
+                    PLACA 0{focusedIdx + 1} / 0{LOOKBOOK_PLATES.length}
+                  </div>
+                </div>
+                <div className="w-32 h-[2px] bg-[#F5F2EB]/12 overflow-hidden">
+                  <motion.div
+                    style={{ scaleX: progressBarScaleX }}
+                    className="h-full w-full bg-[#C9A24A] origin-left"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Center Horizontal Gliding Filmstrip with Progressive Optical Spotlight */}
+            <div className="relative w-full overflow-hidden my-auto py-4">
+              <motion.div
+                style={{ x: trackX }}
+                className="flex items-center gap-8 px-12 w-max will-change-transform"
+              >
+                {LOOKBOOK_PLATES.map((look, idx) => {
+                  const isFocused = idx === focusedIdx;
+                  return (
+                    <button
+                      key={look.id}
+                      type="button"
+                      onClick={() => setSelectedLook(look)}
+                      onMouseEnter={() => setFocusedIdx(idx)}
+                      className={`group relative w-[360px] xl:w-[400px] shrink-0 text-left transition-all duration-500 ease-out cursor-pointer focus:outline-none ${
+                        isFocused
+                          ? "opacity-100 scale-100"
+                          : "opacity-30 scale-[0.91] hover:opacity-75"
+                      }`}
+                    >
+                      <div
+                        className={`relative aspect-[4/4.3] rounded-2xl overflow-hidden bg-[#121215] border transition-colors duration-500 ${
+                          isFocused
+                            ? "border-[#C9A24A]/65 shadow-[0_28px_64px_rgba(0,0,0,0.8)]"
+                            : "border-[#F5F2EB]/10"
+                        }`}
+                      >
+                        <img
+                          src={look.src}
+                          alt={look.title}
+                          decoding="async"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src =
+                              "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=1000&q=85";
+                          }}
+                          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#09090B]/92 via-[#09090B]/15 to-transparent" />
+
+                        <div className="absolute top-4 left-4">
+                          <span
+                            className={`px-2.5 py-1 rounded-full font-editorial-mono text-[0.62rem] uppercase tracking-[0.18em] backdrop-blur-md border ${
+                              isFocused
+                                ? "bg-[#09090B]/85 border-[#C9A24A]/50 text-[#DFBC6A]"
+                                : "bg-[#09090B]/65 border-[#F5F2EB]/15 text-[#A19B90]"
+                            }`}
+                          >
+                            {look.code}
+                          </span>
+                        </div>
+
+                        <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-3">
+                          <div>
+                            <div className="font-editorial-mono text-[0.62rem] uppercase tracking-[0.18em] text-[#C9A24A]">
+                              {look.category}
+                            </div>
+                            <div className="font-editorial-serif text-2xl font-semibold text-[#F5F2EB] leading-tight mt-0.5">
+                              {look.title}
+                            </div>
+                          </div>
+
+                          <span className="w-9 h-9 rounded-full bg-[#09090B]/85 border border-[#F5F2EB]/20 flex items-center justify-center text-[#F5F2EB] group-hover:border-[#C9A24A] group-hover:text-[#C9A24A] transition-colors shrink-0">
+                            <ArrowUpRight className="w-4 h-4" />
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </motion.div>
+            </div>
+
+            {/* Bottom Focused Technical Note Readout */}
+            <div className="max-w-7xl w-full mx-auto px-8 pt-5 hairline-t flex items-center justify-between gap-8">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activePlate.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.25 }}
+                  className="flex items-baseline gap-4 min-w-0"
+                >
+                  <span className="font-editorial-mono text-xs uppercase tracking-[0.18em] text-[#C9A24A] shrink-0">
+                    {activePlate.code} · Nota Técnica:
+                  </span>
+                  <p className="text-sm text-[#D6D1C7] truncate">{activePlate.notes}</p>
+                </motion.div>
+              </AnimatePresence>
+
+              <button
+                type="button"
+                onClick={() => setSelectedLook(activePlate)}
+                className="shrink-0 font-editorial-mono text-[0.68rem] uppercase tracking-[0.18em] text-[#C9A24A] hover:text-[#DFBC6A] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Inspeccionar placa</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Editorial Lightbox Modal */}
       <AnimatePresence>
-        {currentImage && (
+        {selectedLook && (
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedLook.title}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setSelectedIdx(null)}
-            className="fixed inset-0 z-50 bg-black/92 backdrop-blur-xl flex items-center justify-center p-4 sm:p-6 cursor-pointer"
+            transition={{ duration: 0.22 }}
+            onClick={() => setSelectedLook(null)}
+            className="fixed inset-0 z-50 bg-[#09090B]/92 backdrop-blur-xl flex items-center justify-center p-4 sm:p-8"
           >
             <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              initial={{ scale: 0.96, opacity: 0, y: 12 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 12 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-4xl w-full max-h-[90vh] rounded-2xl overflow-hidden border border-[#C9A24A]/40 shadow-[0_0_50px_rgba(201,162,74,0.3)] bg-[#111111] flex flex-col"
+              className="relative max-w-4xl w-full rounded-2xl overflow-hidden border border-[#F5F2EB]/15 bg-[#111114] grid grid-cols-1 md:grid-cols-12"
             >
-              {/* Close Button */}
-              <button
-                onClick={() => setSelectedIdx(null)}
-                className="absolute top-4 right-4 p-2 bg-black/70 hover:bg-[#C9A24A] text-white hover:text-black rounded-full transition-colors z-20 cursor-pointer shadow-lg"
-                aria-label="Cerrar"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              {/* Prev / Next Nav Buttons */}
-              <button
-                onClick={handlePrev}
-                className="absolute left-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/70 hover:bg-[#C9A24A] text-white hover:text-black transition-colors z-20 shadow-lg"
-                aria-label="Anterior"
-              >
-                <ChevronLeft className="w-6 h-6" />
-              </button>
-
-              <button
-                onClick={handleNext}
-                className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/70 hover:bg-[#C9A24A] text-white hover:text-black transition-colors z-20 shadow-lg"
-                aria-label="Siguiente"
-              >
-                <ChevronRight className="w-6 h-6" />
-              </button>
-
-              {/* Lightbox Image */}
-              <div className="relative flex-1 bg-black flex items-center justify-center min-h-[350px] max-h-[68vh] overflow-hidden">
+              <div className="md:col-span-7 bg-[#09090B] aspect-[4/4] md:aspect-auto">
                 <img
-                  src={currentImage.src}
-                  alt={currentImage.title}
-                  className="w-full h-full object-contain"
+                  src={selectedLook.src}
+                  alt={selectedLook.title}
+                  className="w-full h-full object-cover max-h-[72vh]"
                 />
               </div>
 
-              {/* Lightbox Caption Footer */}
-              <div className="p-5 bg-[#161616] border-t border-white/10 flex items-center justify-between">
+              <div className="md:col-span-5 p-6 sm:p-8 flex flex-col justify-between">
                 <div>
-                  <span className="text-[#C9A24A] text-xs font-bold uppercase tracking-wider block mb-1">
-                    {currentImage.tag} • Realizado por {currentImage.barber}
-                  </span>
-                  <h4 className="text-white text-base font-bold">{currentImage.title}</h4>
+                  <div className="flex items-center justify-between gap-2 mb-6">
+                    <span className="font-editorial-mono text-xs uppercase tracking-[0.2em] text-[#C9A24A]">
+                      {selectedLook.code}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLook(null)}
+                      aria-label="Cerrar vista ampliada"
+                      className="w-9 h-9 rounded-full border border-[#F5F2EB]/15 flex items-center justify-center text-[#A19B90] hover:text-[#F5F2EB] hover:border-[#C9A24A] transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="font-editorial-mono text-[0.65rem] uppercase tracking-[0.18em] text-[#A19B90] mb-2">
+                    {selectedLook.category}
+                  </div>
+                  <h3 className="font-editorial-serif text-3xl font-semibold text-[#F5F2EB] leading-tight mb-4">
+                    {selectedLook.title}
+                  </h3>
+                  <p className="text-sm text-[#A19B90] leading-relaxed">{selectedLook.notes}</p>
                 </div>
 
-                <div className="text-xs text-[#8E8E93] font-medium">
-                  {selectedIdx + 1} de {filteredImages.length}
+                <div className="pt-8 mt-8 border-t border-[#F5F2EB]/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedLook(null);
+                      goToBooking();
+                    }}
+                    className="w-full py-3.5 px-5 rounded-xl bg-[#C9A24A] hover:bg-[#DFBC6A] text-[#09090B] text-xs font-bold uppercase tracking-[0.14em] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Agendar este estilo</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             </motion.div>

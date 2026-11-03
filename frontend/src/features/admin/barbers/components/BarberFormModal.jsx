@@ -8,7 +8,7 @@ import { availableSpecialties } from "../hooks/useBarbers";
 import { validateBarberForm } from "../validations/barberValidation";
 import { DOCUMENT_TYPES } from "../../../../shared/constants/documentTypes";
 
-export default function BarberFormModal({ mode, formData, setFormData, onSubmit, onClose }) {
+export default function BarberFormModal({ mode, formData, setFormData, onSubmit, onClose, specialties = [] }) {
   const isCreate = mode === "create";
   const [errors, setErrors] = useState({});
 
@@ -37,10 +37,24 @@ export default function BarberFormModal({ mode, formData, setFormData, onSubmit,
     }
   };
 
-  const specialtyOptions = availableSpecialties.map((esp) => ({
-    value: esp,
-    label: esp
-  }));
+  const activeSpecialtiesList = Array.isArray(specialties) && specialties.length > 0 ? specialties : availableSpecialties;
+
+  const specialtyOptions = activeSpecialtiesList.map((esp) => {
+    const isObj = typeof esp === "object" && esp !== null;
+    const name = isObj ? esp.nombre : esp;
+    const desc = isObj ? (esp.descripcion || "") : "";
+    return {
+      value: name,
+      label: name,
+      subtitle: desc
+    };
+  });
+
+  const getSpecialtyDescription = (name) => {
+    if (!Array.isArray(specialties)) return "";
+    const found = specialties.find((s) => s.nombre?.toLowerCase() === name?.toLowerCase());
+    return found?.descripcion || "";
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -209,6 +223,28 @@ export default function BarberFormModal({ mode, formData, setFormData, onSubmit,
             error={errors.especialidad}
           />
           <FormFieldError error={errors.especialidad} />
+
+          {/* Información contextual de las especialidades seleccionadas */}
+          {currentSpecialties.length > 0 && (
+            <div className="mt-2.5 p-3 rounded-xl bg-secondary/30 border border-border/70 space-y-2">
+              <p className="text-[11px] font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                <span>✦</span> ¿Qué cubre cada especialidad seleccionada?
+              </p>
+              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                {currentSpecialties.map((espName) => {
+                  const desc = getSpecialtyDescription(espName);
+                  return (
+                    <div key={espName} className="text-xs bg-card/60 p-2 rounded-lg border border-border/40">
+                      <span className="font-bold text-foreground text-[11px] block text-amber-500/90">{espName}:</span>
+                      <p className="text-muted-foreground text-[11px] mt-0.5 leading-relaxed">
+                        {desc || "Técnica profesional de corte y estilo certificada."}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Estado (Universal - Siempre al final) */}

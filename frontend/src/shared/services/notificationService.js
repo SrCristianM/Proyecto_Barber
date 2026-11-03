@@ -7,6 +7,7 @@
 
 import { apiRequest } from "../api/apiClient.js";
 import { getCurrentUser } from "../../features/auth/services/authService.js";
+import { parseNotificationDate } from "../../features/admin/shared/hooks/useNotifications.js";
 
 const STORAGE_KEY_NOTIFICATIONS = "barber_notifications_db";
 const STORAGE_KEY_READ = "barber_read_notifications_ids";
@@ -65,14 +66,27 @@ function generateDynamicLocalNotifications(user) {
         const barberName = apt.barberoNombre || apt.barbero_nombre || "Barbero";
         const horaStr = apt.hora ? apt.hora.substring(0, 5) : "";
 
-        if (apt.estado === "Cancelada") {
+        const safeFecha = String(apt.fecha || "").substring(0, 10);
+        const safeHora = encodeURIComponent(String(apt.hora || "").substring(0, 5));
+
+        if (apt.estado === "Cancelada por Cliente") {
+          notifications.push({
+            id: `apt-canc-cli-${apt.id_cita}`,
+            type: "appointment",
+            title: "Cita cancelada por el cliente",
+            description: `La cita de ${clientName} para el ${apt.fecha} fue cancelada por el cliente.`,
+            timestamp: apt.fecha_registro || apt.fecha,
+            route: `/dashboard/appointments?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
+            targetRole: [1, 2]
+          });
+        } else if (apt.estado === "Cancelada") {
           notifications.push({
             id: `apt-canc-${apt.id_cita}`,
             type: "appointment",
             title: "Cita cancelada",
             description: `La cita de ${clientName} para el ${apt.fecha} fue cancelada.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/dashboard/appointments",
+            route: `/dashboard/appointments?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetRole: [1, 2]
           });
         } else if (apt.estado === "Reprogramada") {
@@ -82,7 +96,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Cita reprogramada",
             description: `Cita de ${clientName} con ${barberName} reprogramada para el ${apt.fecha} a las ${horaStr}.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/dashboard/appointments",
+            route: `/dashboard/appointments?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetRole: [1, 2]
           });
         } else if (apt.estado === "Completada") {
@@ -92,7 +106,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Servicio completado",
             description: `Cita finalizada con éxito: ${clientName} con ${barberName}.`,
             timestamp: apt.fecha_completada || apt.fecha_registro || apt.fecha,
-            route: "/dashboard/appointments",
+            route: `/dashboard/appointments?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetRole: [1, 2]
           });
         } else {
@@ -102,7 +116,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Cita agendada",
             description: `Cita programada con ${barberName} para ${clientName} el ${apt.fecha} a las ${horaStr}.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/dashboard/appointments",
+            route: `/dashboard/appointments?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetRole: [1, 2]
           });
         }
@@ -117,7 +131,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Novedad de horario solicitada",
             description: `El barbero ${nov.barbero_nombre || "Barbero"} solicitó ${nov.tipo} para el ${nov.fecha}.`,
             timestamp: nov.fecha_registro || nov.fecha,
-            route: "/dashboard/schedules",
+            route: `/dashboard/schedules?tab=novelties&highlightId=nov-${nov.id_novedad}&novedadId=${nov.id_novedad}`,
             targetRole: [1, 2]
           });
         }
@@ -132,7 +146,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Alerta de Stock Crítico",
             description: `El producto "${prod.nombre}" solo tiene ${prod.stock} unidad(es) disponible(s).`,
             timestamp: new Date().toISOString(),
-            route: "/dashboard/products",
+            route: `/dashboard/products?highlightId=prd-${prod.id_producto}`,
             targetRole: [1, 2]
           });
         }
@@ -140,24 +154,25 @@ function generateDynamicLocalNotifications(user) {
 
       // Insumos de puesto en alerta (ROJO o AMARILLO)
       for (const item of stationItems) {
+        const stationItemId = item.id_estacion_insumo || item.id_estacion_item || item.id;
         if (item.estado_semaforo === "ROJO") {
           notifications.push({
-            id: `station-rojo-${item.id_estacion_insumo || item.id_estacion_item || item.id}`,
+            id: `station-rojo-${stationItemId}`,
             type: "stock",
             title: "Insumo Agotado en Puesto",
             description: `Puesto de ${item.barbero_nombre || "Barbero"}: "${item.insumo_nombre || "Insumo"}" se encuentra agotado (0 unidades).`,
             timestamp: item.fecha_actualizacion || new Date().toISOString(),
-            route: "/dashboard/abastecimiento",
+            route: `/dashboard/abastecimiento?barberId=${item.id_barbero || ""}&highlightId=station-${stationItemId}`,
             targetRole: [1, 2]
           });
         } else if (item.estado_semaforo === "AMARILLO") {
           notifications.push({
-            id: `station-amarillo-${item.id_estacion_insumo || item.id_estacion_item || item.id}`,
+            id: `station-amarillo-${stationItemId}`,
             type: "stock",
             title: "Insumo por Acabarse en Puesto",
             description: `Puesto de ${item.barbero_nombre || "Barbero"}: "${item.insumo_nombre || "Insumo"}" requiere reposición preventiva.`,
             timestamp: item.fecha_actualizacion || new Date().toISOString(),
-            route: "/dashboard/abastecimiento",
+            route: `/dashboard/abastecimiento?barberId=${item.id_barbero || ""}&highlightId=station-${stationItemId}`,
             targetRole: [1, 2]
           });
         }
@@ -171,7 +186,7 @@ function generateDynamicLocalNotifications(user) {
           title: "Venta registrada",
           description: `Venta #${sale.id_venta} por $${Number(sale.total || 0).toLocaleString("es-CO")} para ${sale.cliente_nombre || "Cliente"}.`,
           timestamp: sale.fecha || new Date().toISOString(),
-          route: "/dashboard/sales",
+          route: `/dashboard/sales?highlightId=sal-${sale.id_venta}&ventaId=${sale.id_venta}`,
           targetRole: [1, 2]
         });
       }
@@ -195,14 +210,27 @@ function generateDynamicLocalNotifications(user) {
         const clientName = apt.cliente_nombre || "Cliente";
         const horaStr = apt.hora ? apt.hora.substring(0, 5) : "";
 
-        if (apt.estado === "Cancelada") {
+        const safeFecha = String(apt.fecha || "").substring(0, 10);
+        const safeHora = encodeURIComponent(String(apt.hora || "").substring(0, 5));
+
+        if (apt.estado === "Cancelada por Cliente") {
+          notifications.push({
+            id: `barber-apt-canc-cli-${apt.id_cita}`,
+            type: "appointment",
+            title: "Cita cancelada por el cliente",
+            description: `El cliente ${clientName} canceló su cita del ${apt.fecha} a las ${horaStr}. Turno liberado.`,
+            timestamp: apt.fecha_registro || apt.fecha,
+            route: `/barbero/agenda?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
+            targetUserId: userId
+          });
+        } else if (apt.estado === "Cancelada") {
           notifications.push({
             id: `barber-apt-canc-${apt.id_cita}`,
             type: "appointment",
             title: "Cita cancelada",
             description: `Tu cita con ${clientName} para el ${apt.fecha} ha sido cancelada.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/barbero/agenda",
+            route: `/barbero/agenda?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         } else if (apt.estado === "Reprogramada") {
@@ -212,7 +240,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Cita reprogramada",
             description: `Tu cita con ${clientName} ha sido reprogramada para el ${apt.fecha} a las ${horaStr}.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/barbero/agenda",
+            route: `/barbero/agenda?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         } else if (apt.estado === "Completada") {
@@ -222,7 +250,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Servicio completado",
             description: `Servicio con ${clientName} finalizado exitosamente.`,
             timestamp: apt.fecha_completada || apt.fecha_registro || apt.fecha,
-            route: "/barbero/agenda",
+            route: `/barbero/agenda?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         } else {
@@ -232,7 +260,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Cita en tu agenda",
             description: `Tienes cita con ${clientName} el ${apt.fecha} a las ${horaStr}.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/barbero/agenda",
+            route: `/barbero/agenda?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         }
@@ -248,7 +276,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Novedad Aprobada",
             description: `Tu solicitud de ${nov.tipo} para el ${nov.fecha} fue aprobada por administración.`,
             timestamp: nov.fecha_registro || nov.fecha,
-            route: "/barbero/novedades",
+            route: `/barbero/novedades?highlightId=nov-${nov.id_novedad}&novedadId=${nov.id_novedad}`,
             targetUserId: userId
           });
         } else if (nov.estado === "Rechazado" || nov.estado === "Rechazada") {
@@ -258,7 +286,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Novedad Rechazada",
             description: `Tu solicitud de ${nov.tipo} para el ${nov.fecha} fue rechazada por administración.`,
             timestamp: nov.fecha_registro || nov.fecha,
-            route: "/barbero/novedades",
+            route: `/barbero/novedades?highlightId=nov-${nov.id_novedad}&novedadId=${nov.id_novedad}`,
             targetUserId: userId
           });
         }
@@ -266,14 +294,15 @@ function generateDynamicLocalNotifications(user) {
 
       // Insumos entregados al puesto de este barbero
       for (const item of stationItems) {
+        const stationItemId = item.id_estacion_insumo || item.id_estacion_item || item.id;
         if (Number(item.id_barbero) === myBarberId && item.estado_semaforo === "VERDE" && item.reabastecido_reciente) {
           notifications.push({
-            id: `barber-station-ok-${item.id_estacion_insumo || item.id}`,
+            id: `barber-station-ok-${stationItemId}`,
             type: "stock",
             title: "Insumos entregados a tu puesto",
             description: `El insumo "${item.insumo_nombre || "Insumo"}" fue reabastecido por bodega.`,
             timestamp: item.fecha_actualizacion || new Date().toISOString(),
-            route: "/barbero/estacion",
+            route: `/barbero/estacion?highlightId=station-${stationItemId}`,
             targetUserId: userId
           });
         }
@@ -301,15 +330,27 @@ function generateDynamicLocalNotifications(user) {
       for (const apt of myAppointments.slice(0, 30)) {
         const horaStr = apt.hora ? apt.hora.substring(0, 5) : "";
         const barberName = apt.barberoNombre || apt.barbero_nombre || "tu barbero";
+        const safeFecha = String(apt.fecha || "").substring(0, 10);
+        const safeHora = encodeURIComponent(String(apt.hora || "").substring(0, 5));
 
-        if (apt.estado === "Cancelada") {
+        if (apt.estado === "Cancelada por Cliente") {
+          notifications.push({
+            id: `client-apt-canc-cli-${apt.id_cita}`,
+            type: "appointment",
+            title: "Cita cancelada por ti",
+            description: `Cancelaste tu turno para el ${apt.fecha} a las ${horaStr}.`,
+            timestamp: apt.fecha_registro || apt.fecha,
+            route: `/portal/mis-citas?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
+            targetUserId: userId
+          });
+        } else if (apt.estado === "Cancelada") {
           notifications.push({
             id: `client-apt-canc-${apt.id_cita}`,
             type: "appointment",
             title: "Cita cancelada",
             description: `Tu turno para el ${apt.fecha} fue cancelado.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/portal/mis-citas",
+            route: `/portal/mis-citas?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         } else if (apt.estado === "Reprogramada") {
@@ -319,7 +360,7 @@ function generateDynamicLocalNotifications(user) {
             title: "Cita reprogramada",
             description: `Tu turno con ${barberName} ha sido reprogramado para el ${apt.fecha} a las ${horaStr}.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/portal/mis-citas",
+            route: `/portal/mis-citas?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         } else if (apt.estado === "Completada") {
@@ -329,7 +370,7 @@ function generateDynamicLocalNotifications(user) {
             title: "¡Servicio completado!",
             description: `Tu visita para ${apt.nombre_item || apt.servicio_nombre || "tu servicio"} ha concluido. ¡Esperamos verte pronto!`,
             timestamp: apt.fecha_completada || apt.fecha_registro || apt.fecha,
-            route: "/portal/mis-citas",
+            route: `/portal/mis-citas?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         } else {
@@ -339,7 +380,7 @@ function generateDynamicLocalNotifications(user) {
             title: "¡Cita agendada con éxito!",
             description: `Tu cita con ${barberName} para el ${apt.fecha} a las ${horaStr} está confirmada.`,
             timestamp: apt.fecha_registro || apt.fecha,
-            route: "/portal/mis-citas",
+            route: `/portal/mis-citas?highlightId=${apt.id_cita}&fecha=${safeFecha}&hora=${safeHora}`,
             targetUserId: userId
           });
         }
@@ -361,7 +402,7 @@ function generateDynamicLocalNotifications(user) {
               title: "Alerta de Disponibilidad",
               description: `Tu barbero reportó una novedad por ${affectedNov.tipo} el ${apt.fecha}. Te sugerimos reprogramar tu turno.`,
               timestamp: affectedNov.fecha_registro || `${apt.fecha}T07:00:00`,
-              route: "/portal/mis-citas",
+              route: `/portal/mis-citas?highlightId=${apt.id_cita}&fecha=${String(apt.fecha).substring(0, 10)}`,
               targetUserId: userId
             });
           }
@@ -382,7 +423,7 @@ function generateDynamicLocalNotifications(user) {
           title: "Compra registrada",
           description: `Tu compra #${sale.id_venta} por $${Number(sale.total || 0).toLocaleString("es-CO")} fue procesada con éxito.`,
           timestamp: sale.fecha || new Date().toISOString(),
-          route: "/portal/mis-compras",
+          route: `/portal/mis-compras?highlightId=sal-${sale.id_venta}&ventaId=${sale.id_venta}`,
           targetUserId: userId
         });
       }
@@ -441,18 +482,44 @@ export async function getNotifications(user = null) {
   // 1. Intentar obtener desde la API Backend
   try {
     const res = await apiRequest("/api/notifications");
-    if (Array.isArray(res) && res.length > 0) {
-      // Combinar con lecturas locales
+    if (Array.isArray(res)) {
+      // Combinar con notificaciones locales explícitas creadas en la sesión
+      const explicit = getJson(STORAGE_KEY_NOTIFICATIONS, []);
+      const roleId = Number(currentUser.id_rol);
+      const userId = Number(currentUser.id_usuario);
+
+      const localExtras = [];
+      for (const exp of explicit) {
+        const targetUid = exp.targetUserId || exp.targetUser;
+        const matchesUser = !targetUid || Number(targetUid) === userId;
+        const matchesRole = !exp.targetRole || (Array.isArray(exp.targetRole) ? exp.targetRole.includes(roleId) : Number(exp.targetRole) === roleId);
+        if (matchesUser && matchesRole) {
+          localExtras.push(exp);
+        }
+      }
+
+      const combined = [...localExtras, ...res];
+      const seenIds = new Set();
+      const uniqueList = [];
+      for (const item of combined) {
+        if (!seenIds.has(String(item.id))) {
+          seenIds.add(String(item.id));
+          uniqueList.push(item);
+        }
+      }
+
+      // Combinar con lecturas y descartes locales
       const readIds = new Set(getJson(STORAGE_KEY_READ, []).map(String));
       const dismissedIds = new Set(getJson(STORAGE_KEY_DISMISSED, []).map(String));
 
-      return res
+      return uniqueList
         .filter((n) => !dismissedIds.has(String(n.id)))
         .map((n) => ({
           ...n,
           read: n.read || readIds.has(String(n.id)),
-          timestamp: n.timestamp ? new Date(n.timestamp) : new Date()
-        }));
+          timestamp: parseNotificationDate(n.timestamp) || new Date()
+        }))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     }
   } catch (err) {
     // Si la API falla o está offline, continuar transparentemente al generador local resiliente

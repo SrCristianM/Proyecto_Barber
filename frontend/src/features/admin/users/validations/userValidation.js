@@ -48,11 +48,9 @@ export function validateUserForm(formData, isCreate = true) {
     errors.id_rol = "Debes seleccionar un rol para el usuario.";
   }
 
-  // Contraseña (Solo obligatoria en creación)
-  if (isCreate) {
-    const passErr = validatePassword(formData.contrasena, true);
-    if (passErr) errors.contrasena = passErr;
-  } else if (formData.contrasena && formData.contrasena.trim() !== "") {
+  // Contraseña: En creación se genera invitación por correo.
+  // Si se ingresa manualmente en edición o creación especial, se valida.
+  if (formData.contrasena && formData.contrasena.trim() !== "") {
     const passErr = validatePassword(formData.contrasena, false);
     if (passErr) errors.contrasena = passErr;
   }

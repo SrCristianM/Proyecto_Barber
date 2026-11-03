@@ -12,12 +12,12 @@ export default function FormSelect({
   options = [],
   error,
   required = false,
-  icon = <IdCard className="w-4 h-4 text-[#8E8E93]" />,
+  helperBadge,
+  icon = <IdCard className="w-4 h-4" />
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
 
-  // Cerrar al hacer clic fuera del componente
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
@@ -30,7 +30,6 @@ export default function FormSelect({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
-  // Manejo de teclado (Escape cierra, Enter / Espacio abre/cierra)
   const handleKeyDown = (e) => {
     if (e.key === "Escape") {
       setIsOpen(false);
@@ -44,37 +43,48 @@ export default function FormSelect({
     onChange?.({
       target: {
         name: name ?? id,
-        value: optionValue,
-      },
+        value: optionValue
+      }
     });
     setIsOpen(false);
   };
 
-  // Normalizar opciones
   const normalizedOptions = options.map((opt) => {
     if (typeof opt === "object" && opt !== null) {
       return {
         value: opt.value,
-        label: opt.label !== undefined ? opt.label : String(opt.value),
+        label: opt.label !== undefined ? opt.label : String(opt.value)
       };
     }
     return { value: opt, label: String(opt) };
   });
 
-  const selectedOption = normalizedOptions.find(
-    (opt) => String(opt.value) === String(value)
-  ) || normalizedOptions[0];
+  const selectedOption =
+    normalizedOptions.find((opt) => String(opt.value) === String(value)) ||
+    normalizedOptions[0];
 
   return (
-    <div className="space-y-1.5 relative" ref={containerRef}>
-      <label
-        htmlFor={id}
-        className="block text-xs font-semibold text-[#CCCCCC] uppercase tracking-wider"
-      >
-        {label} {required && <span className="text-red-400">*</span>}
-      </label>
+    <div className="space-y-1.5 relative group" ref={containerRef}>
+      <div className="flex items-center justify-between gap-2 min-h-[22px]">
+        <label
+          htmlFor={id}
+          className={`block font-editorial-mono text-[0.66rem] font-medium uppercase tracking-[0.18em] transition-colors duration-200 ${
+            error
+              ? "text-[#F87171]"
+              : isOpen
+              ? "text-[#DFBC6A]"
+              : "text-[#A19B90] group-focus-within:text-[#DFBC6A]"
+          }`}
+        >
+          {label} {required && <span className="text-[#C9A24A]">*</span>}
+        </label>
+        {helperBadge && (
+          <span className="font-editorial-mono text-[0.58rem] font-medium uppercase tracking-[0.14em] px-1.5 py-0.5 rounded-md bg-[#C9A24A]/10 text-[#DFBC6A] border border-[#C9A24A]/25 select-none transition-colors">
+            {helperBadge}
+          </span>
+        )}
+      </div>
 
-      {/* Botón activador con diseño idéntico al resto de inputs */}
       <div
         role="button"
         id={id}
@@ -83,97 +93,67 @@ export default function FormSelect({
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        className={`w-full py-3 bg-[#181818] border rounded-xl text-white text-xs sm:text-sm transition-all duration-200 cursor-pointer select-none flex items-center justify-between ${
+        className={`auth-field-shell relative w-full h-[48px] min-h-[48px] bg-[#0B0B0E] border rounded-xl text-[#F5F2EB] text-xs sm:text-sm transition-[border-color,background-color,box-shadow] duration-200 cursor-pointer select-none flex items-center justify-between overflow-hidden focus:outline-none ${
           icon ? "pl-10 pr-3.5" : "px-4 pr-3.5"
         } ${
           error
-            ? "border-red-500/80 focus:border-red-500 ring-2 ring-red-500/30"
+            ? "border-[#F87171]/75 focus:border-[#F87171]"
             : isOpen
-            ? "border-[#C9A24A] ring-2 ring-[#C9A24A]/30 shadow-lg shadow-black/40"
-            : "border-white/10 hover:border-white/20 focus:border-[#C9A24A] focus:ring-2 focus:ring-[#C9A24A]/30"
+            ? "border-[#C9A24A]/65 bg-[#0D0D11] shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+            : "border-[#F5F2EB]/12 hover:border-[#F5F2EB]/22 focus:border-[#C9A24A]/60"
         }`}
       >
         {icon && (
-          <div className="absolute left-3.5 pointer-events-none transition-colors">
+          <div
+            className={`absolute left-3.5 pointer-events-none transition-colors duration-200 ${
+              isOpen ? "text-[#C9A24A]" : "text-[#6E6960]"
+            }`}
+          >
             {icon}
           </div>
         )}
 
-        <span className="truncate text-white font-medium">
-          {selectedOption ? selectedOption.label : "Seleccionar..."}
+        <span className="truncate font-normal text-[#F5F2EB]">
+          {selectedOption ? selectedOption.label : "Selecciona..."}
         </span>
 
         <ChevronDown
-          className={`w-4 h-4 text-[#8E8E93] shrink-0 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-[#C9A24A]" : ""
+          className={`w-4 h-4 shrink-0 ml-2 transition-transform duration-200 ${
+            isOpen ? "rotate-180 text-[#C9A24A]" : "text-[#6E6960]"
           }`}
         />
       </div>
 
-      {/* Input oculto para compatibilidad */}
-      <input type="hidden" name={name ?? id} value={value ?? ""} />
-
-      {/* Recuadro de opciones personalizado estilo Tu Turno Barber */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: "easeOut" }}
-            className="absolute z-50 left-0 right-0 top-full mt-2 bg-[#141414] border border-[#C9A24A]/40 rounded-2xl shadow-2xl shadow-black/90 p-1.5 backdrop-blur-xl space-y-1 max-h-64 overflow-y-auto"
-            style={{
-              scrollbarWidth: "thin",
-              scrollbarColor: "#C9A24A #181818",
-            }}
+          <motion.ul
             role="listbox"
+            initial={{ opacity: 0, transform: "translateY(-6px) scale(0.98)" }}
+            animate={{ opacity: 1, transform: "translateY(0px) scale(1)" }}
+            exit={{ opacity: 0, transform: "translateY(-6px) scale(0.98)" }}
+            transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+            className="absolute left-0 right-0 mt-1.5 z-50 bg-[#121216] border border-[#C9A24A]/35 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] overflow-hidden py-1.5 max-h-60 overflow-y-auto"
           >
             {normalizedOptions.map((opt) => {
               const isSelected = String(opt.value) === String(value);
-
               return (
-                <div
-                  key={String(opt.value)}
+                <li
+                  key={opt.value}
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => handleSelect(opt.value)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer text-xs sm:text-sm transition-all duration-150 select-none group ${
+                  className={`px-3.5 py-2.5 text-xs sm:text-sm flex items-center justify-between cursor-pointer transition-colors duration-150 ${
                     isSelected
-                      ? "bg-gradient-to-r from-[#C9A24A]/25 via-[#C9A24A]/15 to-transparent text-[#DFB755] font-semibold border border-[#C9A24A]/40 shadow-xs"
-                      : "text-[#D6D6D6] hover:bg-white/[0.07] hover:text-white border border-transparent"
+                      ? "bg-[#C9A24A]/15 text-[#DFBC6A] font-semibold"
+                      : "text-[#D6D1C7] hover:bg-[#F5F2EB]/[0.05] hover:text-[#F5F2EB]"
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-2">
-                    {/* Badge con código del documento */}
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider shrink-0 transition-colors ${
-                        isSelected
-                          ? "bg-[#C9A24A]/25 text-[#DFB755] border border-[#C9A24A]/50"
-                          : "bg-white/5 text-[#9E9E9E] border border-white/10 group-hover:text-white group-hover:border-white/20"
-                      }`}
-                    >
-                      {opt.value}
-                    </span>
-
-                    {/* Texto descriptivo completo */}
-                    <span className="truncate">
-                      {opt.label}
-                    </span>
-                  </div>
-
-                  {isSelected && (
-                    <motion.div
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ duration: 0.12 }}
-                    >
-                      <Check className="w-4 h-4 text-[#C9A24A] shrink-0" />
-                    </motion.div>
-                  )}
-                </div>
+                  <span className="truncate">{opt.label}</span>
+                  {isSelected && <Check className="w-4 h-4 text-[#C9A24A] shrink-0" />}
+                </li>
               );
             })}
-          </motion.div>
+          </motion.ul>
         )}
       </AnimatePresence>
 

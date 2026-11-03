@@ -120,4 +120,24 @@ export class AuthController {
       next(error);
     }
   }
+  static async getInvitationInfo(req, res, next) {
+    try {
+      const { token } = req.params;
+      const info = await AuthService.getInvitation(token);
+      return ApiResponse.success(res, info, "Invitación válida");
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async activateAccount(req, res, next) {
+    try {
+      const { token } = req.params;
+      const { contrasena } = req.body;
+      const result = await AuthService.activateAccount(token, contrasena);
+      return ApiResponse.success(res, result, "Cuenta activada exitosamente");
+    } catch (error) {
+      next(error);
+    }
+  }
 }

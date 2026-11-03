@@ -1,5 +1,6 @@
 import { executeQuery, executeTransaction, isDatabaseConnected } from "../config/db.js";
 import { mockStore } from "../config/mockStore.js";
+import { matchesPeriodFilter, getColombiaDateString } from "../utils/dateUtils.js";
 
 function calculateDaysDifference(pastDateStr, currentDateStr = null) {
   if (!pastDateStr) return 0;
@@ -16,13 +17,15 @@ export class SuppliesRepository {
     if (isDatabaseConnected()) {
       let sql = `
         SELECT a.id_abastecimiento, a.id_barbero, a.id_usuario, a.fecha, a.observaciones, a.total_estimado, a.estado,
-               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre, ub.correo as barbero_correo, ub.telefono as barbero_telefono,
-               b.especialidad as barbero_especialidad,
-               CONCAT(uu.nombre, ' ', uu.apellido) as usuario_nombre
+               COALESCE(CONCAT(ub.nombre, ' ', ub.apellido), 'Barbero') as barbero_nombre,
+               COALESCE(ub.correo, '') as barbero_correo,
+               COALESCE(ub.telefono, '') as barbero_telefono,
+               COALESCE(b.especialidad, 'Estilista') as barbero_especialidad,
+               COALESCE(CONCAT(uu.nombre, ' ', uu.apellido), 'Administrador') as usuario_nombre
         FROM abastecimiento a
-        JOIN barbero b ON a.id_barbero = b.id_barbero
-        JOIN usuario ub ON b.id_usuario = ub.id_usuario
-        JOIN usuario uu ON a.id_usuario = uu.id_usuario
+        LEFT JOIN barbero b ON a.id_barbero = b.id_barbero
+        LEFT JOIN usuario ub ON b.id_usuario = ub.id_usuario
+        LEFT JOIN usuario uu ON a.id_usuario = uu.id_usuario
         WHERE 1=1
       `;
       const params = [];
@@ -54,8 +57,8 @@ export class SuppliesRepository {
         const detSql = `
           SELECT ad.id_abastecimiento_detalle, ad.id_producto, ad.cantidad, ad.precio_unitario, ad.subtotal,
                  COALESCE(ib.nombre, p.nombre, 'Insumo') as producto_nombre,
-                 COALESCE(ib.unidad_medida, p.presentacion, '') as producto_presentacion,
-                 COALESCE(ib.categoria, p.marca, 'Insumo') as producto_marca
+                 COALESCE(ib.unidad_medida, '') as producto_presentacion,
+                 COALESCE(ib.categoria, 'Insumo') as producto_marca
           FROM abastecimiento_detalle ad
           LEFT JOIN insumo_bodega ib ON ad.id_producto = ib.id_insumo
           LEFT JOIN producto p ON ad.id_producto = p.id_producto
@@ -64,7 +67,10 @@ export class SuppliesRepository {
         item.detalles = await executeQuery(detSql, [item.id_abastecimiento]);
       }
 
-      return supplies;
+      return supplies.map((item) => ({
+        ...item,
+        fecha: item.fecha instanceof Date ? item.fecha.toISOString() : (item.fecha ? String(item.fecha) : "")
+      }));
     }
 
     // Fallback MockDataStore
@@ -113,13 +119,15 @@ export class SuppliesRepository {
     if (isDatabaseConnected()) {
       const sql = `
         SELECT a.id_abastecimiento, a.id_barbero, a.id_usuario, a.fecha, a.observaciones, a.total_estimado, a.estado,
-               CONCAT(ub.nombre, ' ', ub.apellido) as barbero_nombre, ub.correo as barbero_correo, ub.telefono as barbero_telefono,
-               b.especialidad as barbero_especialidad,
-               CONCAT(uu.nombre, ' ', uu.apellido) as usuario_nombre
+               COALESCE(CONCAT(ub.nombre, ' ', ub.apellido), 'Barbero') as barbero_nombre,
+               COALESCE(ub.correo, '') as barbero_correo,
+               COALESCE(ub.telefono, '') as barbero_telefono,
+               COALESCE(b.especialidad, 'Estilista') as barbero_especialidad,
+               COALESCE(CONCAT(uu.nombre, ' ', uu.apellido), 'Administrador') as usuario_nombre
         FROM abastecimiento a
-        JOIN barbero b ON a.id_barbero = b.id_barbero
-        JOIN usuario ub ON b.id_usuario = ub.id_usuario
-        JOIN usuario uu ON a.id_usuario = uu.id_usuario
+        LEFT JOIN barbero b ON a.id_barbero = b.id_barbero
+        LEFT JOIN usuario ub ON b.id_usuario = ub.id_usuario
+        LEFT JOIN usuario uu ON a.id_usuario = uu.id_usuario
         WHERE a.id_abastecimiento = ?
         LIMIT 1
       `;
@@ -130,15 +138,18 @@ export class SuppliesRepository {
       const detSql = `
         SELECT ad.id_abastecimiento_detalle, ad.id_producto, ad.cantidad, ad.precio_unitario, ad.subtotal,
                COALESCE(ib.nombre, p.nombre, 'Insumo') as producto_nombre,
-               COALESCE(ib.unidad_medida, p.presentacion, '') as producto_presentacion,
-               COALESCE(ib.categoria, p.marca, 'Insumo') as producto_marca
+               COALESCE(ib.unidad_medida, '') as producto_presentacion,
+               COALESCE(ib.categoria, 'Insumo') as producto_marca
         FROM abastecimiento_detalle ad
         LEFT JOIN insumo_bodega ib ON ad.id_producto = ib.id_insumo
         LEFT JOIN producto p ON ad.id_producto = p.id_producto
         WHERE ad.id_abastecimiento = ?
       `;
       supply.detalles = await executeQuery(detSql, [supplyId]);
-      return supply;
+      return {
+        ...supply,
+        fecha: supply.fecha instanceof Date ? supply.fecha.toISOString() : (supply.fecha ? String(supply.fecha) : "")
+      };
     }
 
     const a = (mockStore.abastecimientos || []).find((item) => item.id_abastecimiento === supplyId);
@@ -450,30 +461,27 @@ export class SuppliesRepository {
    * @param {string|number} options.barberId - 'all' o id_barbero específico
    * @param {string} options.period - 'week' (esta semana / últimos 7 días) o 'month' (este mes / últimos 30 días)
    */
-  static async getBarberSuppliesMetrics({ barberId = "all", period = "week" } = {}) {
+  static async getBarberSuppliesMetrics({ barberId = "all", period = "week", year = "", month = "", date = "" } = {}) {
     const allSupplies = await this.findAll({ barberId, status: "Registrado" });
 
-    // Filtrar por período de tiempo (Bogotá time)
-    const now = new Date();
-    let startDateObj = new Date();
+    // Extraer años disponibles registrados en los abastecimientos
+    const availableYearsSet = new Set();
+    allSupplies.forEach((s) => {
+      if (s.fecha) {
+        const y = String(s.fecha).substring(0, 4);
+        if (y && !isNaN(Number(y))) availableYearsSet.add(y);
+      }
+    });
+    const currentYearStr = getColombiaDateString().substring(0, 4);
+    availableYearsSet.add(currentYearStr);
+    const availableYears = Array.from(availableYearsSet).sort((a, b) => Number(b) - Number(a));
 
-    if (period === "week") {
-      // Últimos 7 días
-      startDateObj.setDate(now.getDate() - 7);
-      startDateObj.setHours(0, 0, 0, 0);
-    } else if (period === "month") {
-      // Últimos 30 días
-      startDateObj.setDate(now.getDate() - 30);
-      startDateObj.setHours(0, 0, 0, 0);
-    } else {
-      startDateObj = new Date(0); // Todo el histórico
-    }
-
-    const startDateStr = startDateObj.toISOString().split("T")[0];
-
+    // Filtrar por período usando matchesPeriodFilter centralizado
     const periodSupplies = allSupplies.filter((s) => {
-      const supplyDate = s.fecha ? s.fecha.substring(0, 10) : "";
-      return supplyDate >= startDateStr;
+      const supplyDate = s.fecha
+        ? (s.fecha instanceof Date ? s.fecha.toISOString().substring(0, 10) : String(s.fecha).substring(0, 10))
+        : "";
+      return matchesPeriodFilter(supplyDate, { period, year, month, date });
     });
 
     // Totales globales del período
@@ -507,68 +515,75 @@ export class SuppliesRepository {
       const barberStats = barberMap.get(bId);
       barberStats.total_despachos += 1;
 
-      (supply.detalles || []).forEach((det) => {
-        const qty = Number(det.cantidad || 0);
-        const unitPrice = Number(det.precio_unitario || 0);
-        const sub = Number(det.subtotal || 0) > 0 ? Number(det.subtotal) : (qty * (unitPrice > 0 ? unitPrice : 15000));
-        calculatedDetCost += sub;
+      const detailsList = supply.detalles || [];
+      if (detailsList.length > 0) {
+        detailsList.forEach((det) => {
+          const qty = Number(det.cantidad || 0);
+          const unitPrice = Number(det.precio_unitario || 0);
+          const sub = Number(det.subtotal || 0) > 0 ? Number(det.subtotal) : (qty * (unitPrice > 0 ? unitPrice : 15000));
+          calculatedDetCost += sub;
 
-        totalArticulos += qty;
-        barberStats.total_articulos += qty;
+          totalArticulos += qty;
+          barberStats.total_articulos += qty;
 
-        // Registro en mapa global de productos
-        const pId = det.id_producto;
-        if (!productMap.has(pId)) {
-          productMap.set(pId, {
-            id_producto: pId,
-            nombre: det.producto_nombre || "Producto",
-            presentacion: det.producto_presentacion || "",
-            total_cantidad: 0,
-            total_costo: 0
-          });
-        }
-        const pGlobal = productMap.get(pId);
-        pGlobal.total_cantidad += qty;
-        pGlobal.total_costo += sub;
+          // Registro en mapa global de productos
+          const pId = det.id_producto;
+          if (!productMap.has(pId)) {
+            productMap.set(pId, {
+              id_producto: pId,
+              nombre: det.producto_nombre || "Producto",
+              presentacion: det.producto_presentacion || "",
+              total_cantidad: 0,
+              total_costo: 0
+            });
+          }
+          const pGlobal = productMap.get(pId);
+          pGlobal.total_cantidad += qty;
+          pGlobal.total_costo += sub;
 
-        // Registro en mapa del barbero
-        if (!barberStats.productos.has(pId)) {
-          barberStats.productos.set(pId, {
-            id_producto: pId,
-            nombre: det.producto_nombre || "Producto",
-            cantidad: 0,
-            costo: 0
-          });
-        }
-        const pBarber = barberStats.productos.get(pId);
-        pBarber.cantidad += qty;
-        pBarber.costo += sub;
-      });
+          // Registro en mapa del barbero
+          if (!barberStats.productos.has(pId)) {
+            barberStats.productos.set(pId, {
+              id_producto: pId,
+              nombre: det.producto_nombre || "Producto",
+              cantidad: 0,
+              costo: 0
+            });
+          }
+          const pBarber = barberStats.productos.get(pId);
+          pBarber.cantidad += qty;
+          pBarber.costo += sub;
+        });
+      } else {
+        totalArticulos += 1;
+        barberStats.total_articulos += 1;
+      }
 
       const finalSupplyCost = supplyCost > 0 ? supplyCost : calculatedDetCost;
       totalCostoEstimado += finalSupplyCost;
       barberStats.total_costo += finalSupplyCost;
     });
 
-    // Cruce con servicios realizados para Rendimiento Operativo (Opción 1.A)
+    // Cruce con servicios realizados para Rendimiento Operativo
     let appointments = [];
     try {
       if (isDatabaseConnected()) {
         appointments = await executeQuery(
-          `SELECT id_cita, id_barbero, fecha, estado FROM cita WHERE fecha >= ?`,
-          [startDateStr]
+          `SELECT id_cita, id_barbero, fecha, estado FROM cita`
         );
       } else {
-        appointments = (mockStore.citas || []).filter((c) => {
-          const cDate = c.fecha ? c.fecha.substring(0, 10) : "";
-          return cDate >= startDateStr;
-        });
+        appointments = mockStore.citas || [];
       }
     } catch {}
 
     const completedApts = appointments.filter((c) => {
       const st = (c.estado || "").toLowerCase();
-      return st === "finalizada" || st === "completada" || st === "confirmada" || st === "atendida";
+      const isFinished = st === "finalizada" || st === "completada" || st === "confirmada" || st === "atendida";
+      if (!isFinished) return false;
+      const cDate = c.fecha
+        ? (c.fecha instanceof Date ? c.fecha.toISOString().substring(0, 10) : String(c.fecha).substring(0, 10))
+        : "";
+      return matchesPeriodFilter(cDate, { period, year, month, date });
     });
 
     const servicesByBarber = new Map();
@@ -608,6 +623,10 @@ export class SuppliesRepository {
 
     return {
       period,
+      year: year || currentYearStr,
+      month: month || "",
+      date: date || "",
+      availableYears,
       barberId,
       total_despachos: totalDespachos,
       total_articulos: totalArticulos,

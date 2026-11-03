@@ -1,9 +1,11 @@
+import { useState, useEffect, useMemo } from "react";
 import { Scissors, Eye, Power, Edit, Trash2 } from "lucide-react";
 import SortHeader from "../../shared/components/SortHeader";
+import TablePagination from "../../shared/components/TablePagination";
 import { CATEGORIAS_SERVICIO } from "../../../../shared/types/database";
 
 export default function ServicesTable({
-  services,
+  services = [],
   totalCount,
   sortField,
   sortDir,
@@ -13,6 +15,22 @@ export default function ServicesTable({
   onEdit,
   onDelete
 }) {
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [services.length, sortField, sortDir]);
+
+  const totalPages = Math.max(1, Math.ceil((services?.length || 0) / itemsPerPage));
+  const validPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedServices = useMemo(() => {
+    if (!services) return [];
+    const start = (validPage - 1) * itemsPerPage;
+    return services.slice(start, start + itemsPerPage);
+  }, [services, validPage, itemsPerPage]);
+
   const getCategoryName = (id_cat) => {
     const c = CATEGORIAS_SERVICIO.find((cat) => cat.id_categoria_servicio === Number(id_cat));
     return c ? c.nombre : "Sin Categoría";
@@ -43,7 +61,7 @@ export default function ServicesTable({
             </tr>
           </thead>
           <tbody>
-            {services.map((service) => (
+            {paginatedServices.map((service) => (
               <tr
                 key={service.id_servicio}
                 id={`row-srv-${service.id_servicio}`}
@@ -142,16 +160,15 @@ export default function ServicesTable({
         </table>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-border">
-        <p className="text-xs sm:text-sm text-muted-foreground">
-          Mostrando {services.length} de {totalCount} servicios
-        </p>
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <button className="px-2.5 py-1 text-xs sm:text-sm border border-border rounded-md hover:bg-accent text-foreground cursor-pointer">Anterior</button>
-          <button className="px-2.5 py-1 text-xs sm:text-sm bg-primary text-primary-foreground rounded-md font-semibold cursor-pointer">1</button>
-          <button className="px-2.5 py-1 text-xs sm:text-sm border border-border rounded-md hover:bg-accent text-foreground cursor-pointer">Siguiente</button>
-        </div>
-      </div>
+      <TablePagination
+        currentPage={validPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+        totalItems={services.length}
+        currentItemsCount={paginatedServices.length}
+        itemsPerPage={itemsPerPage}
+        entityName="servicios"
+      />
     </>
   );
 }
